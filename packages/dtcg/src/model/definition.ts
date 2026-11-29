@@ -154,6 +154,10 @@ export class DefinitionObject {
         return this.#local;
     }
 
+    static is(value: unknown): value is DefinitionObject {
+        return typeof value === "object" && value !== null && #span in value;
+    }
+
     static getSpan(definition: DefinitionObject): Span {
         return definition.#span;
     }

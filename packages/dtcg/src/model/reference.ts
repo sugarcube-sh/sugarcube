@@ -196,7 +196,7 @@ export interface ReferenceWithTarget extends Target {
     occurrence: Occurrence;
 }
 
-class ReferenceObject {
+export class ReferenceObject {
     readonly pointsToPath: string | undefined;
     readonly owner: Token | Group;
     readonly pointsToToken: Token | undefined;
@@ -225,6 +225,10 @@ class ReferenceObject {
 
     get parsed(): ParsedReference {
         return this.#parsed;
+    }
+
+    static is(value: unknown): value is ReferenceObject {
+        return typeof value === "object" && value !== null && #span in value;
     }
 
     static getSpan(reference: ReferenceObject): Span {

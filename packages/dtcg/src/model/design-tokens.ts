@@ -9,7 +9,7 @@ import type { TokensInMemory } from "./read-options.js";
 import {
     type ReferenceInPermutations,
     type ReferenceOptions,
-    getReferenceSpan,
+    ReferenceObject,
     toReferenceInPermutations,
     type Reference,
     type PermutationGroup,
@@ -24,6 +24,7 @@ import { findJsonPath } from "../lookup/json-path.js";
 import { findPermutation, getOnlyPermutation, PermutationError } from "../lookup/permutation.js";
 import { groupPermutationsBy } from "../lookup/group-permutations.js";
 import { createKnownFiles, type KnownFiles, withChanges } from "../read/files/known.js";
+import { exceptionMessages } from "../error-messages.js";
 import { samePropertyPath } from "./location.js";
 import type { Span } from "./location.js";
 
@@ -494,9 +495,9 @@ class DesignTokensObject {
     [SPAN_OF](of: Definition | Reference): Span {
         const newSpan = this.#state.newSpans.get(of);
         if (newSpan) return newSpan;
-        return "source" in of
-            ? DefinitionObject.getSpan(of as DefinitionObject)
-            : getReferenceSpan(of);
+        if (DefinitionObject.is(of)) return DefinitionObject.getSpan(of);
+        if (ReferenceObject.is(of)) return ReferenceObject.getSpan(of);
+        throw new Error(exceptionMessages.notDefinitionOrReference);
     }
 
     has(path: string) {

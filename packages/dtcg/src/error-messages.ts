@@ -127,6 +127,8 @@ export const exceptionMessages = {
     couldNotFetch: (path: string) => `\`${path}\` could not be fetched`,
     notInLastRead: (path: string) =>
         `\`${path}\` wasn't part of the last read: pass its text to \`reread\`, or read again`,
+    notDefinitionOrReference:
+        "expected a definition or reference, such as `token.winningDefinition` or `token.references[0]`",
     noDefinitionAtLocation: (file: string) =>
         `nothing is written at that place in \`${file}\` in this read: it comes from a read of other text`,
     permutation: (detail: PermutationErrorDetail) =>
