@@ -40,3 +40,19 @@ describe("getNameSpan", () => {
         expect(getSpan(tokens, place).offset).toBeGreaterThan(name.offset);
     });
 });
+
+describe("passing something that isn't a definition or reference", () => {
+    const place = gap!.winningDefinition;
+    const wrong = { "the token": gap, "a span": getSpan(tokens, place), "an empty object": {} };
+
+    for (const [name, value] of Object.entries(wrong)) {
+        it(`says what to pass instead when given ${name}`, () => {
+            const message =
+                "expected a definition or reference, such as `token.winningDefinition` or `token.references[0]`";
+            const of = value as never;
+            expect(() => getSpan(tokens, of)).toThrow(message);
+            expect(() => getNameSpan(tokens, of)).toThrow(message);
+            expect(() => getJsonPath(tokens, of)).toThrow(message);
+        });
+    }
+});
