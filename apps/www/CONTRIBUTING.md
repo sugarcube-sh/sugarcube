@@ -6,7 +6,7 @@
 pnpm dev
 ```
 
-To also see what sugarcube is doing as it reads the tokens:
+To also see how long sugarcube takes each time you save a token file:
 
 ```bash
 pnpm dev:debug
