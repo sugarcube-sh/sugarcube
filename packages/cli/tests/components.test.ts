@@ -70,6 +70,17 @@ describe("sugarcube components", () => {
         expect(await readdir(join(output, "card"))).toEqual(["card.css", "card.tsx"]);
     });
 
+    it("writes nothing to the terminal with --silent", async () => {
+        const output = await mkdtemp(join(tmpdir(), "sugarcube-components-"));
+        const write = vi.mocked(process.stdout.write);
+        write.mockClear();
+
+        await runComponents(["card"], { framework: "react", force: true, silent: true, output });
+
+        expect(write).not.toHaveBeenCalled();
+        expect(await readdir(join(output, "card"))).toEqual(["card.css", "card.tsx"]);
+    });
+
     it("warns about exactly the files it would write over", async () => {
         const output = await mkdtemp(join(tmpdir(), "sugarcube-components-"));
         await mkdir(join(output, "button"));

@@ -80,7 +80,7 @@ export const generate = new Command()
     )
     .option(
         "--color-fallback <strategy>",
-        "Color fallback strategy: 'native' or 'polyfill' (default: native)",
+        "Color fallback strategy: 'native' or 'polyfill' (deprecated) (default: native)",
     )
     .option("--prefix <string>", "Prefix prepended to every generated CSS variable name")
     .option(
