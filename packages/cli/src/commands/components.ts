@@ -76,6 +76,11 @@ export async function runComponents(
         });
     }
 
+    if (options.silent) {
+        for (const task of tasks) await task.while();
+        return;
+    }
+
     await log.tasks(tasks, {
         minDurationMs: 0,
         ...(options.skipOutro
