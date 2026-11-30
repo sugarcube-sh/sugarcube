@@ -13,6 +13,8 @@ CLI for [sugarcube](https://sugarcube.sh).
 - `@sugarcube-sh/cli init` - Set up sugarcube in your project
 - `@sugarcube-sh/cli generate` - Generate CSS from your design tokens
 - `@sugarcube-sh/cli validate` - Validate your token files
+- `@sugarcube-sh/cli lint` - Check your CSS and markup only use variables your tokens declare
+- `@sugarcube-sh/cli analyze` - Find unused tokens, and what changing a token affects
 - `@sugarcube-sh/cli components` - Add components to your project
 - `@sugarcube-sh/cli cube` - Add CUBE CSS
 
