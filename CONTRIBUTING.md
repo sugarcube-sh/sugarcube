@@ -8,11 +8,11 @@ Sugarcube is in active development toward a 1.0 release. The best ways to help r
 - **Improve docs** — typos, clarifications, and examples are always welcome
 - **Share feedback** — what's confusing? What's missing?
 
-For feature work, please open an issue first to discuss. This is a solo project (for now), so I'm selective about scope (for now).
+For feature work, please open an issue first to discuss.
 
 ## Development Setup
 
-You need Node 22.14 or later, and pnpm 11 (the version is set in `package.json`).
+You need Node 22.14 or later and pnpm 11.
 
 ```bash
 pnpm install

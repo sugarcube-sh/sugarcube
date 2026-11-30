@@ -9,9 +9,9 @@ You need Node 22.14 or later and pnpm 11. From the repository's root:
 
 ```bash
 pnpm install
-pnpm --filter @sugarcube-sh/dtcg test         # every test, including the type tests
+pnpm --filter @sugarcube-sh/dtcg test
 pnpm --filter @sugarcube-sh/dtcg type-check
-pnpm --filter @sugarcube-sh/dtcg bench        # the read benchmark
+pnpm --filter @sugarcube-sh/dtcg bench
 pnpm lint
 pnpm fmt
 ```
