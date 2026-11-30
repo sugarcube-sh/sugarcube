@@ -18,6 +18,8 @@ CLI for [sugarcube](https://sugarcube.sh).
 
 ## Installation
 
+Requires Node 22.14 or later.
+
 ```bash
 pnpm add -D @sugarcube-sh/cli
 ```

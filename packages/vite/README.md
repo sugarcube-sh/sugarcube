@@ -12,6 +12,8 @@ Automatically regenerates CSS variables and utilities when your design tokens ch
 
 ## Installation
 
+Requires Node 22.14 or later.
+
 ```bash
 pnpm add -D @sugarcube-sh/vite
 ```
