@@ -281,6 +281,8 @@ export default defineConfig({
 
 The examples above work because brand and theme override different tokens — brand changes `color.primary`, theme changes `color.surface`. But what if Brand Ocean's dark surface needs to be a dark blue, while Brand Forest's dark surface is a dark green? Now both modifiers want to override `color.surface`, and the last one wins — you lose the brand-specific value.
 
+To give a brand its own value in one theme without the clash, see [A brand's own values in one theme](#a-brands-own-values-in-one-theme).
+
 ### Keep the blocks in the resolver's order
 
 When two modifiers change the same token, the resolver says which wins: the one later in `resolutionOrder`. In CSS, the block written later wins, so the blocks must come in the same order. Without a config, they do. With `permutations` in your config, list them in the resolver's order: every `brand` block before every `theme` block here.
@@ -296,9 +298,67 @@ Listed the other way round, the CSS disagrees with your tokens, and nothing warn
 
 That's for a brand and a theme on the same element. When one is inside the other, see [Nesting themes and brands](#nesting-themes-and-brands).
 
+### A brand's own values in one theme
+
+When a brand needs its own value in dark mode only, such as Ocean's dark blue surface, give the base a value for each theme, and let each modifier change only its own:
+
+```json title="base.json"
+{
+  "color": {
+    "$type": "color",
+    "surface-light": { "$value": "#ffffff" },
+    "surface-dark": { "$value": "#1a1a1a" },
+    "surface": { "$value": "{color.surface-light}" }
+  }
+}
+```
+
+```json title="dark.json"
+{
+  "color": {
+    "$type": "color",
+    "surface": { "$value": "{color.surface-dark}" }
+  }
+}
+```
+
+```json title="ocean.json"
+{
+  "color": {
+    "$type": "color",
+    "surface-dark": { "$value": "#0c2d3f" }
+  }
+}
+```
+
+Dark only chooses which surface to use. Ocean only says what its dark surface is. They change different tokens, so they no longer clash:
+
+```css
+:root {
+  --color-surface-light: #ffffff;
+  --color-surface-dark: #1a1a1a;
+  --color-surface: var(--color-surface-light);
+}
+
+[data-brand="ocean"] {
+  --color-surface-dark: #0c2d3f;
+}
+
+[data-theme="dark"] {
+  --color-surface: var(--color-surface-dark);
+}
+```
+
+```html
+<html data-brand="ocean" data-theme="dark">  <!-- #0c2d3f -->
+<html data-theme="dark">                     <!-- #1a1a1a -->
+```
+
+Every brand uses the same `data-theme="dark"`, and a brand with no dark exceptions doesn't need to do anything. When you nest a brand inside a theme, see [Nesting themes and brands](#nesting-themes-and-brands).
+
 ### Composed contexts
 
-When a brand needs its own values in dark mode, such as Ocean's dark blue surface, add composed contexts to the theme modifier for each brand-specific combination:
+If a brand's dark mode is so different that it's really a theme of its own, add composed contexts to the theme modifier for each brand-specific combination:
 
 ```json title="tokens.resolver.json"
 {
@@ -440,23 +500,7 @@ If your themes and your brands change different tokens, and neither one's tokens
 </div>
 ```
 
-A token that refers to another modifier's token is the exception. Say dark points `color.surface` at `color.surface-dark`, and Ocean sets its own `color.surface-dark`:
-
-```css
-:root {
-  --color-surface-light: #ffffff;
-  --color-surface-dark: #1a1a1a;
-  --color-surface: var(--color-surface-light);
-}
-
-[data-brand="ocean"] {
-  --color-surface-dark: #0c2d3f;
-}
-
-[data-theme="dark"] {
-  --color-surface: var(--color-surface-dark);
-}
-```
+A token that refers to another modifier's token is the exception, as in [A brand's own values in one theme](#a-brands-own-values-in-one-theme), where dark points `color.surface` at `color.surface-dark` and Ocean sets its own `color.surface-dark`.
 
 With both on one element, `<html data-brand="ocean" data-theme="dark">`, the surface is Ocean's `#0c2d3f`. But an Ocean section inside a dark one keeps the shared dark, because CSS works out `var(--color-surface-dark)` on the dark element, before the section changes `--color-surface-dark`. Repeat the theme on the section, so it's worked out there:
 
