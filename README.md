@@ -1,7 +1,7 @@
 <h1 align="center">sugarcube</h1>
 
 <p align="center">
-  <strong>Design tokens in, CSS & components out</strong>
+  <strong>Tools for building with DTCG design tokens</strong>
 </p>
 
 <p align="center">
@@ -12,9 +12,14 @@
 
 ---
 
-Sugarcube is a tool for building front ends on [DTCG design tokens](https://www.designtokens.org/). It connects your tokens to CSS variables, utility classes, CUBE CSS, and copy-to-own components — via the Vite plugin or CLI.
+sugarcube is a family of tools for [DTCG design tokens](https://www.designtokens.org/):
 
-## Quick start
+- **The build tool** ([`@sugarcube-sh/cli`](./packages/cli), [`@sugarcube-sh/vite`](./packages/vite)): connects your tokens to CSS variables, utility classes, CUBE CSS, and copy-to-own components.
+- **[`dtcg`](./packages/dtcg)** (`@sugarcube-sh/dtcg`): reads DTCG tokens and resolvers, for building your own tools. `@sugarcube-sh/cli` and `@sugarcube-sh/vite` are built on it.
+
+## The build tool
+
+### Quick start
 
 ```bash
 npx @sugarcube-sh/cli init
@@ -22,7 +27,7 @@ npx @sugarcube-sh/cli init
 
 This walks you through setup: starter tokens, CUBE CSS, components, and Vite plugin. The CLI is installed locally, so you can use `sugarcube` going forward.
 
-**With the Vite plugin:**
+#### With the Vite plugin
 
 ```ts
 // vite.config.ts
@@ -37,7 +42,7 @@ export default {
 import "virtual:sugarcube.css";
 ```
 
-**Without the Vite plugin:**
+#### Without the Vite plugin
 
 ```bash
 sugarcube generate
@@ -55,9 +60,21 @@ Or add it to your npm scripts:
 }
 ```
 
-## Documentation
+[Read the build tool's docs](https://sugarcube.sh/docs)
 
-[sugarcube.sh/docs](https://sugarcube.sh/docs)
+## dtcg
+
+```bash
+npm install @sugarcube-sh/dtcg
+```
+
+```ts
+import { read } from "@sugarcube-sh/dtcg/node";
+
+const tokens = await read("tokens.resolver.json");
+```
+
+[Read dtcg's docs](https://sugarcube.sh/dtcg/docs/getting-started/introduction/)
 
 ## Packages
 
