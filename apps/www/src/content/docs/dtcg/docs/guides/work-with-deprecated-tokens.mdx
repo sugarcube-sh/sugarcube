@@ -1,0 +1,107 @@
+---
+title: Work with deprecated tokens
+# description: Check whether a token is deprecated, see where its deprecation comes from, list or leave out deprecated tokens, and find what still uses them.
+sidebar:
+  order: 9
+---
+
+A deprecated token is one you're retiring but haven't deleted yet, so people have time to move off it. Your tool might show it with a badge, leave it out of a picker, or list everything that still uses it.
+
+## Mark a token deprecated
+
+Give a token `$deprecated`: `true`, or a message saying what to use instead. Give it to a group, and every token in the group is deprecated.
+
+Change `color.json` from the [quick start](/dtcg/docs/getting-started/quick-start/) so that `color.link` and a new `color.legacy` group are deprecated:
+
+```json
+{
+  "color": {
+    "$type": "color",
+    "white": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1] } },
+    "gray": {
+      "800": { "$value": { "colorSpace": "srgb", "components": [0.2, 0.2, 0.2] } }
+    },
+    "blue": {
+      "300": { "$value": { "colorSpace": "srgb", "components": [0.6, 0.8, 1] } },
+      "500": { "$value": { "colorSpace": "srgb", "components": [0.2, 0.4, 0.8] } }
+    },
+    "text":       { "$value": "{color.gray.800}" },
+    "background": { "$value": "{color.white}" },
+    "accent":     { "$value": "{color.blue.500}" },
+    "link":       { "$value": "{color.accent}", "$deprecated": "Use color.accent" },
+    "focus":      { "$value": "{color.bleu.500}" },
+    "legacy": {
+      "$deprecated": "Goes in version 2",
+      "border":    { "$value": "{color.gray.800}" },
+      "underline": { "$value": "{color.link}" }
+    }
+  }
+}
+```
+
+## Check whether a token is deprecated
+
+A token's [`deprecated`](/dtcg/docs/reference/tokens-and-groups/#token) is `true`, its message, or `undefined` when it isn't deprecated:
+
+```ts
+import { read } from "@sugarcube-sh/dtcg/node";
+
+const tokens = await read("tokens.resolver.json");
+const light = tokens.getPermutation();
+
+light.getToken("color.link")?.deprecated;
+// "Use color.accent"
+
+light.getToken("color.legacy.border")?.deprecated;
+// "Goes in version 2"
+
+light.getToken("color.accent")?.deprecated;
+// undefined
+```
+
+`color.legacy.border` doesn't write `$deprecated` itself. It gets it from its group.
+
+## See where a deprecation comes from
+
+To tell a token's own deprecation from its group's, use [`deprecatedFrom`](/dtcg/docs/reference/tokens-and-groups/#inheritedfrom). It names the group that writes the `$deprecated`, and is `undefined` when the token writes it itself:
+
+```ts
+light.getToken("color.legacy.border")?.deprecatedFrom;
+// { path: "color.legacy", via: "group" }
+
+light.getToken("color.link")?.deprecatedFrom;
+// undefined
+```
+
+## List the deprecated tokens, or leave them out
+
+A permutation's [`tokens`](/dtcg/docs/reference/permutation/#tokens) is every token in it. Filter it by `deprecated`:
+
+```ts
+light.tokens.filter((token) => token.deprecated).map((token) => token.path);
+// ["color.link", "color.legacy.border", "color.legacy.underline"]
+
+light.tokens.filter((token) => !token.deprecated).map((token) => token.path);
+// ["color.white", "color.gray.800", "color.blue.300", "color.blue.500", "color.text", "color.background", "color.accent", "color.focus"]
+```
+
+## Find what still uses a deprecated token
+
+A reference to a deprecated token is a warning in [`tokens.diagnostics`](/dtcg/docs/reference/design-tokens/#diagnostics), of kind `deprecated-reference`. Its message includes the deprecation's message, and its `span` says where the reference is written:
+
+```ts
+for (const problem of tokens.diagnostics) {
+  if (problem.kind !== "deprecated-reference") continue;
+  console.log(`${problem.span?.file}:${problem.span?.start.line}`, problem.message);
+}
+// color.json:20 `color.link` is deprecated: Use color.accent
+```
+
+To ask about one token, use [`getReferencesTo`](/dtcg/docs/reference/design-tokens/#getreferencesto), as in [Follow references](/dtcg/docs/guides/follow-references/):
+
+```ts
+tokens.getReferencesTo("color.link").map((reference) => reference.ownerPaths);
+// [["color.legacy.underline"]]
+```
+
+An empty array means nothing uses it, so it's safe to delete.
