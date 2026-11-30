@@ -58,10 +58,8 @@
     "type-check": "tsc --noEmit -p tsconfig.anywhere.json && tsc --noEmit -p tsconfig.node.json",
     "bench": "vitest bench --no-watch --project unit"
   },
-  "dependencies": {
-    "jsonc-parser": "^3.3.1"
-  },
   "devDependencies": {
+    "jsonc-parser": "^3.3.1",
     "pkgroll": "^2.28.1"
   },
   "engines": {
