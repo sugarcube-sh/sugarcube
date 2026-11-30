@@ -428,7 +428,7 @@ sugarcube handles this for you: each block also declares again every variable th
 
 #### Nesting themes and brands
 
-If your themes and your brands change different tokens, you can nest them any way you like. Say themes only change `color.surface`, and brands only change `color.primary`:
+If your themes and your brands change different tokens, and neither one's tokens refer to a token the other changes, you can nest them any way you like. Say themes only change `color.surface`, and brands only change `color.primary`:
 
 ```html
 <div data-theme="dark">
@@ -439,6 +439,35 @@ If your themes and your brands change different tokens, you can nest them any wa
   <div data-brand="forest">…</div>  <!-- forest's primary -->
 </div>
 ```
+
+A token that refers to another modifier's token is the exception. Say dark points `color.surface` at `color.surface-dark`, and Ocean sets its own `color.surface-dark`:
+
+```css
+:root {
+  --color-surface-light: #ffffff;
+  --color-surface-dark: #1a1a1a;
+  --color-surface: var(--color-surface-light);
+}
+
+[data-brand="ocean"] {
+  --color-surface-dark: #0c2d3f;
+}
+
+[data-theme="dark"] {
+  --color-surface: var(--color-surface-dark);
+}
+```
+
+With both on one element, `<html data-brand="ocean" data-theme="dark">`, the surface is Ocean's `#0c2d3f`. But an Ocean section inside a dark one keeps the shared dark, because CSS works out `var(--color-surface-dark)` on the dark element, before the section changes `--color-surface-dark`. Repeat the theme on the section, so it's worked out there:
+
+```html
+<div data-theme="dark">
+  <div data-brand="ocean">…</div>                    <!-- #1a1a1a -->
+  <div data-brand="ocean" data-theme="dark">…</div>  <!-- #0c2d3f -->
+</div>
+```
+
+The other way round, a dark section inside an Ocean one, works as it is.
 
 To switch back to the default inside another theme, such as a light section on a dark page, list a block for it in your config: `{ input: { theme: "light" }, selector: '[data-theme="light"]' }`.
 
