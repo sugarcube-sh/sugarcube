@@ -281,7 +281,7 @@ class PluginState {
         if (this.#isDebugging) {
             this.#logger?.info(formatTiming(read, { css, unocss: reloaded, total }));
         } else if (!failed) {
-            this.#logger?.info(formatGenerated(total), { timestamp: true });
+            this.#logger?.info(formatGenerated(total));
         }
         for (const fn of this.#listeners) fn();
     }

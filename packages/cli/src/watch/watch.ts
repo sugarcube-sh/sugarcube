@@ -5,7 +5,6 @@ import {
     type LoadedConfig,
     type AnyDiagnostic,
     toConfigDiagnostics,
-    pluralize,
     getTokensOnDisk,
     writeCSSFiles,
 } from "@sugarcube-sh/core";
@@ -100,8 +99,7 @@ export async function watch(flags: WatchFlags, initialConfig: LoadedConfig): Pro
         },
     });
 
-    const tokenFiles = pluralize(last.tokens.files.length, "token file");
-    console.log(`${prefix} Watching ${tokenFiles} + markup files...`);
+    console.log(`${prefix} Watching for changes`);
 
     process.on("SIGINT", async () => {
         await watcher.close();
