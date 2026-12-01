@@ -51,6 +51,10 @@
       "default": "./dist/editor.js"
     }
   },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "build": "pkgroll --minify --clean-dist --target=node22.14",
     "dev": "pkgroll --watch",
