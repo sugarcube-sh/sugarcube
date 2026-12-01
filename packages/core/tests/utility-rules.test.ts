@@ -721,8 +721,17 @@ describe("createUtilityRules' warning for an entry that makes no classes", () =>
         ).toStrictEqual(["`color` makes no classes: no tokens under `colour`"]);
     });
 
-    it("not when there are no tokens at all, as when they could not be read", () => {
-        expect(reported({}, { color: { source: "color.*", prefix: "text" } })).toStrictEqual([]);
+    it("not when tokens may be missing, as when a file couldn't be read", () => {
+        const config = fillDefaults({ variables: { path: "variables.css" } });
+        const tokens = readFromMemory(
+            { files: { "tokens.json": JSON.stringify({ color: { ink: color() } }) } },
+            createReadOptions(config),
+        );
+        const classes = { padding: { source: "space.*", prefix: "p", safelist: ["m"] } };
+        const made = createUtilityRules(getUtilityTokens(declare(tokens, config)), classes, {
+            tokensMayBeMissing: true,
+        });
+        expect(made.diagnostics).toStrictEqual([]);
     });
 
     it("when every token it could use is private", () => {

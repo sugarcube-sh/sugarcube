@@ -124,6 +124,42 @@ describe("generateCSS", () => {
         ]);
     });
 
+    it("doesn't check the utilities against the tokens when a token file couldn't be read", () => {
+        const config = fillDefaults({
+            variables: { path: "variables.css" },
+            utilities: {
+                classes: {
+                    color: { source: "color.*", prefix: "text", safelist: ["ink", "nope"] },
+                    padding: { source: "space.*", prefix: "p" },
+                },
+            },
+        });
+        const resolver = {
+            version: "2025.10",
+            resolutionOrder: [
+                {
+                    type: "set",
+                    name: "base",
+                    sources: [{ $ref: "color.json" }, { $ref: "space.json" }],
+                },
+            ],
+        };
+        const tokens = readFromMemory(
+            {
+                files: {
+                    "tokens.resolver.json": JSON.stringify(resolver),
+                    "color.json": JSON.stringify({ color: { ink: color("#111111") } }),
+                    "space.json": '{ "space": { "m": { "$type": "dimension", "$value": 0. } } }',
+                },
+            },
+            createReadOptions(config),
+        );
+
+        const made = generateCSS(tokens, config);
+
+        expect(made.diagnostics.map(({ kind }) => kind)).toStrictEqual(["invalid-json"]);
+    });
+
     it("gives no utilities and no utility problems when the config asks for no classes", () => {
         const { tokens, config } = project({});
         const made = generateCSS(tokens, config);

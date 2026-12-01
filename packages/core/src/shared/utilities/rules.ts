@@ -49,7 +49,8 @@ interface ReadEntryResult {
     entry: Entry;
     uses: { prefix: string; use: EntryProperty }[];
     safelist: string[];
-    diagnostics: AnyDiagnostic[];
+    deprecated: AnyDiagnostic[];
+    unmatchedSafelist: AnyDiagnostic[];
 }
 
 interface ClassCandidate {
@@ -106,6 +107,9 @@ const TOKEN_TYPES_BY_PROPERTY: Record<string, TokenType[]> = {
  *
  * @param tokens - The tokens from `getUtilityTokens`.
  * @param classes - The config's `utilities.classes`.
+ * @param options.tokensMayBeMissing - Whether a file or the resolver couldn't be read, so some
+ * tokens may be missing. An entry that makes no classes, or a safelist name with no token, isn't
+ * reported then, since its tokens may be among them.
  *
  * @example
  * createUtilityRules(tokens, config.utilities.classes).prefixes.map(({ prefix }) => prefix)
@@ -114,6 +118,7 @@ const TOKEN_TYPES_BY_PROPERTY: Record<string, TokenType[]> = {
 export function createUtilityRules(
     tokens: UtilityToken[],
     classes: UtilityClassesConfig,
+    { tokensMayBeMissing = false }: { tokensMayBeMissing?: boolean } = {},
 ): {
     rules: UtilityRule[];
     prefixes: ClassPrefix[];
@@ -140,10 +145,9 @@ export function createUtilityRules(
             ...(fullNames && { fullNames }),
         })),
     }));
-    const withoutClassesProblems =
-        tokens.length === 0
-            ? []
-            : entryResults.flatMap(({ entry }) => findEntryWithoutClasses(entry, shadowed));
+    const withoutClassesProblems = tokensMayBeMissing
+        ? []
+        : entryResults.flatMap(({ entry }) => findEntryWithoutClasses(entry, shadowed));
 
     return {
         rules: prefixes.map(createRule),
@@ -153,7 +157,10 @@ export function createUtilityRules(
         tokenProblems: findSameClasses(candidatesByClass),
         diagnostics: [
             ...withoutClassesProblems,
-            ...entryResults.flatMap(({ diagnostics }) => diagnostics),
+            ...entryResults.flatMap(({ deprecated, unmatchedSafelist }) => [
+                ...deprecated,
+                ...(tokensMayBeMissing ? [] : unmatchedSafelist),
+            ]),
         ],
     };
 }
@@ -186,7 +193,8 @@ function readEntry(
             use: { property: classProperty, ...variableLookup, entry },
         })),
         safelist: prefixes.flatMap(({ prefix }) => safelisted.map((part) => `${prefix}-${part}`)),
-        diagnostics: [...findDeprecatedDirections(config, location), ...unmatchedProblems],
+        deprecated: findDeprecatedDirections(config, location),
+        unmatchedSafelist: unmatchedProblems,
     };
 }
 

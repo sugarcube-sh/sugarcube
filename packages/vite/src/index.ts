@@ -11,6 +11,7 @@ import {
     generateCSS,
     isConfigFile,
     loadInternalConfig,
+    formatGenerated,
     formatProblemBlocks,
     getTokensOnDisk,
 } from "@sugarcube-sh/core";
@@ -266,7 +267,8 @@ class PluginState {
         const css = performance.now() - started;
         this.#reportProblems();
         let reloaded: number | undefined;
-        if (!hasErrors(this.#getProblems())) {
+        const failed = hasErrors(this.#getProblems());
+        if (!failed) {
             if (utilitiesChanged) {
                 const reloading = performance.now();
                 await this.#unocss?.reloadConfig();
@@ -275,10 +277,11 @@ class PluginState {
                 this.#unocss?.invalidate();
             }
         }
+        const total = read.ms + performance.now() - started;
         if (this.#isDebugging) {
-            this.#logger?.info(
-                formatTiming(read, { css, unocss: reloaded, rest: performance.now() - started }),
-            );
+            this.#logger?.info(formatTiming(read, { css, unocss: reloaded, total }));
+        } else if (!failed) {
+            this.#logger?.info(formatGenerated(total));
         }
         for (const fn of this.#listeners) fn();
     }
@@ -379,15 +382,15 @@ function isDebugEnabled(names = ""): boolean {
 interface StepTimes {
     css: number;
     unocss?: number;
-    rest: number;
+    total: number;
 }
 
-function formatTiming({ file, ms }: ReadEvent, { css, unocss, rest }: StepTimes) {
+function formatTiming({ file, ms }: ReadEvent, { css, unocss, total }: StepTimes) {
     const parts = [
         `read ${Math.round(ms)}ms`,
         `css ${Math.round(css)}ms`,
         ...(unocss === undefined ? [] : [`unocss ${Math.round(unocss)}ms`]),
-        `total ${Math.round(ms + rest)}ms`,
+        `total ${Math.round(total)}ms`,
         ...(file === undefined ? [] : [`(${file})`]),
     ];
     return `[sugarcube] ${parts.join("  ")}`;

@@ -346,6 +346,23 @@ describe("sugarcube's Vite plugin", () => {
         expect(await css("text-ink")).toContain("--color-ink: #777777");
     });
 
+    it("says it generated after each save without errors, so a fix is seen to work", async () => {
+        await project();
+        const { context, logged } = await serve();
+        const generated = () =>
+            logged.filter((line) => /^\[sugarcube\] ✓ Generated in \d+ms$/.test(line)).length;
+
+        let reload = reloaded(context);
+        await tokens({ color: { ink: color("{color.inc}") } });
+        await reload;
+        expect(generated()).toBe(0);
+
+        reload = reloaded(context);
+        await tokens({ color: { ink: color("#333333") } });
+        await reload;
+        expect(generated()).toBe(1);
+    });
+
     it("times each save when DEBUG names sugarcube, and only then", async () => {
         await project();
         const timed = /^\[sugarcube\] read \d+ms {2}css \d+ms {2}total \d+ms {2}\(base\.json\)$/m;
