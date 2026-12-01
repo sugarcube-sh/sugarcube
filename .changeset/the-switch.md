@@ -206,7 +206,7 @@ Combined and nested themes work too, such as dark mode and a brand on the same e
 
 ### Watch mode and Vite keep going through mistakes
 
-`generate --watch` and the Vite plugin no longer stop when a file is broken, even when it's broken at start-up. They show the problem, keep your last good CSS (or write none, if there wasn't any yet), and build again as soon as you fix it. They also pick up changes to `sugarcube.config.ts` without a restart, and watch exactly the token files your resolver uses. New tokens get their utility classes in Vite without a restart.
+`generate --watch` and the Vite plugin no longer stop when a file is broken, even when it's broken at start-up. They show the problem, keep your last good CSS (or write none, if there wasn't any yet), and build again as soon as you fix it, saying `✓ Generated in 5ms` so you can see the fix worked. They also pick up changes to `sugarcube.config.ts` without a restart, and watch exactly the token files your resolver uses. New tokens get their utility classes in Vite without a restart.
 
 ### See what a change would affect
 
@@ -259,6 +259,7 @@ Installing the CLI now puts 59 packages in `node_modules` instead of 81, at abou
 - Marking a set private keeps all of its files out of your CSS.
 - Permutation inputs in your config match whatever their case.
 - A token file that can't be read is one problem, not one for every reference into it.
+- A token file that can't be read no longer brings warnings about utility classes, such as `padding` making no classes, when the missing tokens were in that file.
 - A problem in a token file that your resolver names by its full path shows the right file.
 - `generate --resolver` wins when several resolvers could be found.
 - `validate` with no paths checks what `generate` builds. It also reads `.tokens` files, skips `node_modules` and hidden folders, and no longer mistakes `package.json` for a token file.

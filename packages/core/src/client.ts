@@ -32,5 +32,6 @@ export type {
 } from "./types/config.js";
 export type { CSSFileOutput } from "./types/generate.js";
 
+export { formatGenerated } from "./shared/generated.js";
 export { formatProblemBlocks, formatProblems } from "./shared/problems.js";
 export type { ProblemContext } from "./shared/problems.js";

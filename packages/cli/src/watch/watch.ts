@@ -1,6 +1,7 @@
 import {
     type CSSFileOutput,
     ConfigError,
+    formatGenerated,
     type LoadedConfig,
     type AnyDiagnostic,
     toConfigDiagnostics,
@@ -19,7 +20,7 @@ import {
 import { type ConfigFlags, loadConfig } from "../config.js";
 import { ErrorMessages } from "../constants/error-messages.js";
 import { printProblems, getProblemContext } from "../problems.js";
-import { errorPrefix, logRegenerated, prefix, warnPrefix } from "./log.js";
+import { errorPrefix, prefix, warnPrefix } from "./log.js";
 import { type WatchChange, type WatchTargets, startWatcher } from "./watcher.js";
 
 export interface WatchFlags extends ConfigFlags {
@@ -59,7 +60,7 @@ export async function watch(flags: WatchFlags, initialConfig: LoadedConfig): Pro
     const started = performance.now();
     let last = await buildFromTokens(await live.getTokens(), loaded, options);
     if (await writeIfValid(last, getOutputFiles(last))) {
-        console.log(`${prefix} Generated in ${getElapsedMs(started)}ms`);
+        console.log(formatGenerated(getElapsedMs(started)));
     }
 
     const reloadConfig = async (): Promise<BuildResult | undefined> => {
@@ -89,7 +90,7 @@ export async function watch(flags: WatchFlags, initialConfig: LoadedConfig): Pro
             last = next;
             const files = change.kind === "markup" ? last.utilities : getOutputFiles(last);
             if (await writeIfValid(last, files)) {
-                logRegenerated(getChangedFile(change, loaded), files, getElapsedMs(startTime));
+                console.log(formatGenerated(getElapsedMs(startTime)));
             }
             return getWatchTargets(last);
         },
@@ -109,11 +110,6 @@ export async function watch(flags: WatchFlags, initialConfig: LoadedConfig): Pro
     });
 
     await new Promise(() => {});
-}
-
-function getChangedFile(change: WatchChange, { configFile }: LoadedConfig): string {
-    if (change.kind !== "token") return change.path;
-    return change.read.file ?? configFile ?? "";
 }
 
 function getWatchTargets({ config, uno }: BuildResult): WatchTargets {
