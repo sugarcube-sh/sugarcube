@@ -23,14 +23,16 @@ pnpm dev:debug
    pnpm --filter www build:registry
    ```
 
-2. To try it before it's deployed, start the site with `pnpm dev`. Then, in a project of your own,
-   run the monorepo's CLI with `REGISTRY_URL` pointing at your local site:
+2. To try it before it's deployed, run `pnpm dev` from the root. It starts the site and rebuilds
+   the CLI on change. Then, in one of the examples, run the monorepo's CLI with `REGISTRY_URL`
+   pointing at your local site:
 
    ```bash
-   REGISTRY_URL=http://localhost:4321/r node ~/path/to/sugarcube/packages/cli/dist/index.mjs components button
+   cd examples/astro
+   REGISTRY_URL=http://localhost:4321/r pnpm exec sugarcube components button
    ```
 
-   The CLI must be built first (`pnpm build` from the root). Without `REGISTRY_URL`, the CLI
-   downloads from the live site.
+   Without `REGISTRY_URL`, the CLI downloads from the live site. Delete the files it adds to the
+   example when you're done.
 
 Users get the change once the site is deployed.

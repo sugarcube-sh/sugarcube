@@ -45,6 +45,25 @@ pnpm test
 | `pnpm fmt:check`  | Check formatting with Oxfmt                           |
 | `pnpm type-check` | Run TypeScript checks                                 |
 
+### Examples
+
+`examples/` has a small app for some of the main ways to use sugarcube: Astro, Vite with React, SvelteKit, and
+plain HTML with the CLI. They use the packages in this repo, so they're the quickest place to try a
+change. Build the packages first, or keep `pnpm dev` running so they rebuild on change:
+
+```bash
+pnpm build
+cd examples/astro
+pnpm dev
+```
+
+To run the monorepo's CLI, use `pnpm exec sugarcube` in an example.
+
+### Testing a pull request
+
+Each pull request gets a comment from pkg.pr.new with preview packages and a StackBlitz link for
+each example.
+
 ### Code Style
 
 We use [Oxlint](https://oxlint.dev/) for linting. Run before submitting:
