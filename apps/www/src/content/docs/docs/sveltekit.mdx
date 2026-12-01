@@ -3,6 +3,7 @@ title: SvelteKit
 description: How to setup sugarcube with SvelteKit
 ---
 import PackageManagerTabs from "@/src/components/PackageManagerTabs.astro";
+import SiteAside from "@/src/components/site-alert/SiteAside.astro";
 
 ## Create your project
 
@@ -22,15 +23,19 @@ cd my-app
 
 ## With the Vite plugin
 
-If you chose the Vite plugin during init, add it to your configuration:
+If you chose the Vite plugin during init, add it after `sveltekit()` in your Vite config. Leave your SvelteKit options, such as the adapter, where they are:
 
-```ts title="vite.config.ts"
+```ts title="vite.config.ts" ins={3,9}
+import adapter from "@sveltejs/adapter-auto";
 import { sveltekit } from "@sveltejs/kit/vite";
 import sugarcube from "@sugarcube-sh/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-    plugins: [sveltekit(), sugarcube()],
+    plugins: [
+        sveltekit({ adapter: adapter() }),
+        sugarcube(),
+    ],
 });
 ```
 
@@ -41,6 +46,10 @@ Then import the virtual CSS module in your root layout:
     import "virtual:sugarcube.css";
 </script>
 ```
+
+<SiteAside type="note">
+    When you start the dev server, SvelteKit warns that four `unocss:` plugins use the `transformIndexHtml` hook. You can ignore it. Those hooks only read `index.html`, which a SvelteKit app doesn't have. UnoCSS is tracking it in [unocss/unocss#5255](https://github.com/unocss/unocss/issues/5255).
+</SiteAside>
 
 ## Without the Vite plugin
 

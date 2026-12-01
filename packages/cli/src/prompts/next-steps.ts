@@ -20,7 +20,7 @@ export async function showNextSteps(ctx: NextStepsContext): Promise<void> {
         lines.push(color.dim("  import sugarcube from '@sugarcube-sh/vite'"));
         lines.push(color.dim(""));
         lines.push(color.dim("  export default defineConfig({"));
-        lines.push(color.dim("    plugins: [await sugarcube()],"));
+        lines.push(color.dim("    plugins: [sugarcube()],"));
         lines.push(color.dim("  })"));
     } else {
         lines.push(`Generate styles: ${color.cyan("sugarcube generate")}`);
