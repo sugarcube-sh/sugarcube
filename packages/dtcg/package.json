@@ -60,7 +60,8 @@
   },
   "devDependencies": {
     "jsonc-parser": "^3.3.1",
-    "pkgroll": "^2.28.1"
+    "pkgroll": "^2.28.1",
+    "typescript": "catalog:"
   },
   "engines": {
     "node": ">=22.14.0"

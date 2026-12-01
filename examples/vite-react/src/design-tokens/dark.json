@@ -1,0 +1,17 @@
+{
+  "color": {
+    "$type": "color",
+    "surface": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.1, 0.1, 0.1]
+      }
+    },
+    "text": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.95, 0.95, 0.95]
+      }
+    }
+  }
+}

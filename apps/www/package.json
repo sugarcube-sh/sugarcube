@@ -59,7 +59,7 @@
     "@unocss/preset-wind4": "^66.10.5",
     "starlight-links-validator": "^0.27.0",
     "tsx": "^4.23.13",
-    "typescript": "^5.9.3",
+    "typescript": "catalog:",
     "wrangler": "^4.129.0"
   }
 }

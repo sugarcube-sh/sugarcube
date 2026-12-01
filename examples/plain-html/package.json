@@ -1,0 +1,12 @@
+{
+  "name": "sugarcube-example-plain-html",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "sugarcube generate",
+    "dev": "sugarcube generate --watch"
+  },
+  "devDependencies": {
+    "@sugarcube-sh/cli": "workspace:*"
+  }
+}

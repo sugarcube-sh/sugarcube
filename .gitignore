@@ -14,3 +14,9 @@ drafts
 packages/dtcg/tests/examples/_figma.d.ts
 packages/dtcg/tests/examples/figma-export-variables.ts
 .vitest-attachments/
+
+# Generated in the examples
+examples/*/.astro/
+examples/*/.svelte-kit/
+examples/*/build/
+examples/plain-html/styles/
