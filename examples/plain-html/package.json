@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "sugarcube generate",
-    "dev": "sugarcube generate --watch"
+    "dev": "concurrently --raw \"sugarcube generate --watch\" \"serve --no-clipboard --no-request-logging\"",
+    "build": "sugarcube generate"
   },
   "devDependencies": {
-    "@sugarcube-sh/cli": "workspace:*"
+    "@sugarcube-sh/cli": "workspace:*",
+    "concurrently": "^10.0.7",
+    "serve": "^14.2.8"
   }
 }
