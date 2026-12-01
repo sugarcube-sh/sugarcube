@@ -45,14 +45,13 @@
   },
   "scripts": {
     "build": "tsc --noEmit && pkgroll --minify --clean-dist --target=node22.14",
-    "dev": "cross-env REGISTRY_URL=http://localhost:4321/r tsx src/index.ts",
+    "dev": "pkgroll --watch",
     "test": "vitest run",
     "test:watch": "vitest --exclude 'tests/e2e/**'",
     "test:bench": "vitest bench --no-watch",
     "test:bench:save": "vitest bench --no-watch --outputJson benchmarks/$(date +%Y-%m-%d)-watch-results.json",
     "test:bench:compare": "./scripts/bench-compare.sh",
-    "type-check": "tsc --noEmit && tsc --noEmit -p tests/tsconfig.json",
-    "start": "cross-env REGISTRY_URL=https://sugarcube.sh/r tsx src/index.ts"
+    "type-check": "tsc --noEmit && tsc --noEmit -p tests/tsconfig.json"
   },
   "dependencies": {
     "@antfu/ni": "23.3.0",
@@ -75,9 +74,8 @@
     "tinyglobby": "^0.2.17"
   },
   "devDependencies": {
-    "cross-env": "7.0.3",
     "pkgroll": "^2.28.1",
-    "tsx": "^4.23.13"
+    "typescript": "catalog:"
   },
   "engines": {
     "node": ">=22.14.0"

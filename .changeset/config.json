@@ -7,7 +7,5 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": [
-    "www"
-  ]
+  "ignore": ["www", "sugarcube-example-*"]
 }

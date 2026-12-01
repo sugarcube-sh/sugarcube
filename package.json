@@ -18,7 +18,7 @@
     "ci:prepublish": "pnpm build",
     "clean": "rm -rf packages/*/dist packages/*/.tsbuildinfo node_modules/.cache",
     "deploy:www": "pnpm --filter=www run deploy",
-    "dev": "pnpm --filter=!@sugarcube-sh/cli -r --parallel dev",
+    "dev": "pnpm --filter=!./examples/* -r --parallel dev",
     "dev:www": "pnpm --filter=www dev",
     "knip": "knip",
     "lint": "oxlint",
@@ -36,7 +36,7 @@
     "knip": "^5.59.1",
     "oxfmt": "^0.74.0",
     "oxlint": "^1.81.0",
-    "typescript": "^5.8.3",
+    "typescript": "catalog:",
     "vitest": "^4.1.11"
   },
   "engines": {

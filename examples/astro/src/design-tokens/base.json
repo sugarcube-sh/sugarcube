@@ -1,0 +1,44 @@
+{
+  "color": {
+    "$type": "color",
+    "brand": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.2, 0.4, 0.8]
+      }
+    },
+    "surface": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [1, 1, 1]
+      }
+    },
+    "text": {
+      "$value": {
+        "colorSpace": "srgb",
+        "components": [0.1, 0.1, 0.1]
+      }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "s": {
+      "$value": {
+        "value": 0.5,
+        "unit": "rem"
+      }
+    },
+    "m": {
+      "$value": {
+        "value": 1,
+        "unit": "rem"
+      }
+    },
+    "l": {
+      "$value": {
+        "value": 2,
+        "unit": "rem"
+      }
+    }
+  }
+}

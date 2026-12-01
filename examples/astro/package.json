@@ -1,0 +1,16 @@
+{
+  "name": "sugarcube-example-astro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build"
+  },
+  "dependencies": {
+    "astro": "^7.4.13"
+  },
+  "devDependencies": {
+    "@sugarcube-sh/cli": "workspace:*",
+    "@sugarcube-sh/vite": "workspace:*"
+  }
+}
