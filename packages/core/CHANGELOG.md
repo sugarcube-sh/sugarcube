@@ -1,5 +1,16 @@
 # @sugarcube-sh/core
 
+## 0.3.0
+
+### Minor Changes
+
+- 3dda530: Rebuilt on `@sugarcube-sh/dtcg`. sugarcube's CLI and Vite plugin use it, so see their changelogs for what changed.
+
+### Patch Changes
+
+- Updated dependencies [3dda530]
+  - @sugarcube-sh/dtcg@0.1.0
+
 ## 0.2.21
 
 ### Patch Changes
