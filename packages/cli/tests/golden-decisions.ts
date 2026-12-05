@@ -3,7 +3,13 @@ import type { UtilityToken } from "../../core/src/shared/utilities/tokens.js";
 interface VariablesDecision {
     because: string;
     explains?: (before: string, after: string) => boolean;
-    adds?: (name: string, value: string, block: number) => boolean;
+    adds?: (
+        name: string,
+        value: string,
+        block: number,
+        root: Map<string, string>,
+        values: Map<string, string>,
+    ) => boolean;
     drops?: (name: string) => boolean;
 }
 
@@ -51,7 +57,14 @@ const variablesDecisions = {
     redeclare: {
         because:
             "a later block re-declares every variable referring to something it changes, by default",
-        adds: (_name, value, block) => block > 0 && value.includes("var("),
+        adds: (_name, value, block, _root, values) =>
+            block > 0 &&
+            [...value.matchAll(/var\((--[\w-]+)/g)].some(([, used]) => values.has(used ?? "")),
+    },
+    restatesDefault: {
+        because:
+            "a block writes the default's value where another block changes it, wherever that block is listed, so it works inside it",
+        adds: (name, value, block, root) => block > 0 && root.get(name) === value,
     },
     gradient: {
         because:
@@ -66,12 +79,12 @@ const variablesDecisions = {
 } satisfies Record<string, VariablesDecision>;
 
 export const decidedVariables: Record<string, (keyof typeof variablesDecisions)[]> = {
-    "studio/design-tokens/variables.css": ["order", "redeclare"],
+    "studio/design-tokens/variables.css": ["order", "redeclare", "restatesDefault"],
     "core/tokens/fluid/variables.css": ["fluid"],
     "studio/demo/variables.css": ["fluid", "dashed", "redeclare", "gradient"],
     "registry/starter-kits/fluid/variables.css": ["fluid", "redeclare"],
     "registry/starter-kits/static/variables.css": ["redeclare"],
-    "core/resolver/complex/variables.css": ["redeclare"],
+    "core/resolver/complex/variables.css": ["redeclare", "restatesDefault"],
     "core/resolver/propagate-chain/variables.css": ["redeclare"],
     "every-value-form/native/variables.css": ["exact", "fluid", "dashed", "partial", "gradient"],
     "every-value-form/polyfill/variables.css": ["alpha"],
@@ -123,16 +136,18 @@ function unexplainedVariables(
         if (by) used.add(by);
         return by;
     };
-    if (
-        written.map(({ selector }) => selector).join() !==
-        old.map(({ selector }) => selector).join()
-    )
-        problems.push("the blocks differ");
+    const oldSelectors = old.map(({ selector }) => selector);
+    const matched = written
+        .map(({ selector }) => selector)
+        .filter((each) => oldSelectors.includes(each));
+    if (matched.join() !== oldSelectors.join()) problems.push("the blocks differ");
+    const root = written[0]?.values ?? new Map<string, string>();
     written.forEach((block, index) => {
-        const before = old[index]?.names ?? [];
+        const was = old.find(({ selector }) => selector === block.selector);
+        const before = was?.names ?? [];
         for (const name of block.names.filter((each) => !before.includes(each))) {
             const value = block.values.get(name) ?? "";
-            if (!explainedBy((each) => each.adds?.(name, value, index)))
+            if (!explainedBy((each) => each.adds?.(name, value, index, root, block.values)))
                 problems.push(`${name}: added`);
         }
         for (const name of before.filter((each) => !block.names.includes(each))) {
@@ -146,10 +161,10 @@ function unexplainedVariables(
             (listed.includes("order") ? [...names].sort() : names).join();
         if (order(kept) !== order(wereKept)) problems.push(`${block.selector}: the order differs`);
         for (const name of kept) {
-            const [after, was] = [block.values.get(name), old[index]?.values.get(name)];
-            if (after === undefined || was === undefined || after === was) continue;
-            if (!explainedBy((each) => each.explains?.(was, after)))
-                problems.push(`${name}: ${was} → ${after}`);
+            const [after, previous] = [block.values.get(name), was?.values.get(name)];
+            if (after === undefined || previous === undefined || after === previous) continue;
+            if (!explainedBy((each) => each.explains?.(previous, after)))
+                problems.push(`${name}: ${previous} → ${after}`);
         }
     });
     for (const key of listed) if (!used.has(key)) problems.push(`${key} explains nothing here`);
