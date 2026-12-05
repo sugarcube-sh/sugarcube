@@ -11,8 +11,8 @@ export interface CSSBlockInput {
     /**
      * The input naming the block's permutation, such as `{ mode: "dark" }`.
      *
-     * It overrides what earlier blocks write for its modifiers. So a `{ mode: "light" }` section
-     * inside a dark page is light.
+     * It overrides what other blocks write for its modifiers, wherever they're listed. So a
+     * `{ mode: "light" }` section inside a dark page is light.
      *
      * A token that another modifier also changes is left to that modifier, unless this block's own
      * context writes it. So a `{ brand: "b" }` card on a dark page keeps dark's accent, if brand b
@@ -58,8 +58,14 @@ export interface CSSBlock extends CSSBlockInput {
 /**
  * Works out what each block of a stylesheet writes.
  *
- * A block leaves out what earlier blocks already set to the same value. List blocks in the
- * resolver's order.
+ * Each block writes only the values it needs:
+ *
+ * - values that differ from an earlier block it always sits inside, such as `:root`;
+ * - values another block changes, so it still works inside that block. A `.light` block writes the
+ *   light background because `.dark` changes it, so a light section works on a dark page.
+ *
+ * When two blocks apply to the same element, the later one wins, so list them in the order your
+ * resolver applies them.
  *
  * @param tokens - The tokens, as `read` returns them.
  * @param blocks - Each block's input and selector, such as `{ input: {}, selector: ":root" }`.
@@ -104,10 +110,15 @@ export function getCSSBlocks(
         };
     });
     const pathsByModifier = allPathsByModifier(blocksWithDeclarations);
+    const valuesByName = collectValuesByName(blocksWithDeclarations);
     const result: CSSBlock[] = [];
-    for (const { permutation, ...block } of blocksWithDeclarations) {
+    for (const entry of blocksWithDeclarations) {
+        const { permutation, ...block } = entry;
         const inEffect = findInEffect(result, block);
-        const valuesThatMightApply = findValuesThatMightApply(result, block);
+        const isDisputed = (line: CSSDeclaration) =>
+            (valuesByName.get(line.name) ?? []).some(
+                ({ from, value }) => from !== entry && value !== line.value && !covers(from, entry),
+            );
         const isDecidedByThisBlock = createDecidedByThisBlockCheck(
             block.input,
             permutation,
@@ -116,7 +127,7 @@ export function getCSSBlocks(
         const ruleDeclarations = chooseRuleDeclarations(
             block,
             inEffect,
-            valuesThatMightApply,
+            isDisputed,
             isDecidedByThisBlock,
         );
         const supportsDeclarations = chooseSupportsDeclarations(block, ruleDeclarations, inEffect);
@@ -139,17 +150,15 @@ function findInEffect(
     return inEffect;
 }
 
-function findValuesThatMightApply(
-    earlier: readonly CSSBlock[],
-    block: CSSBlockInput,
-): Map<string, Set<string>> {
-    const valuesByName = new Map<string, Set<string>>();
-    for (const each of earlier) {
-        if (covers(each, block)) continue;
-        for (const { name, value } of each.ruleDeclarations) {
+function collectValuesByName(
+    blocks: readonly BlockWithDeclarations[],
+): Map<string, { from: BlockWithDeclarations; value: string }[]> {
+    const valuesByName = new Map<string, { from: BlockWithDeclarations; value: string }[]>();
+    for (const from of blocks) {
+        for (const { name, value } of from.declarations) {
             const values = valuesByName.get(name);
-            if (values) values.add(value);
-            else valuesByName.set(name, new Set([value]));
+            if (values) values.push({ from, value });
+            else valuesByName.set(name, [{ from, value }]);
         }
     }
     return valuesByName;
@@ -158,12 +167,12 @@ function findValuesThatMightApply(
 function chooseRuleDeclarations(
     block: BlockWithDeclarations,
     inEffect: Map<string, CSSDeclaration>,
-    valuesThatMightApply: Map<string, Set<string>>,
+    isDisputed: (line: CSSDeclaration) => boolean,
     isDecidedByThisBlock: (token: Token) => boolean,
 ): CSSDeclaration[] {
     const all = block.declarations;
     const changed = all.filter((line) =>
-        needsDeclaring(line, inEffect, valuesThatMightApply, isDecidedByThisBlock),
+        needsDeclaring(line, inEffect, isDisputed, isDecidedByThisBlock),
     );
     if (block.redeclare === false) return changed;
     return [...changed, ...findDependents(all, changed)];
@@ -172,12 +181,11 @@ function chooseRuleDeclarations(
 function needsDeclaring(
     line: CSSDeclaration,
     inEffect: Map<string, CSSDeclaration>,
-    valuesThatMightApply: Map<string, Set<string>>,
+    isDisputed: (line: CSSDeclaration) => boolean,
     isDecidedByThisBlock: (token: Token) => boolean,
 ): boolean {
     if (hasChanged(inEffect.get(line.name), line)) return true;
-    if (!isDecidedByThisBlock(line.token)) return false;
-    return hasConflictingValue(valuesThatMightApply.get(line.name), line.value);
+    return isDecidedByThisBlock(line.token) && isDisputed(line);
 }
 
 function chooseSupportsDeclarations(
@@ -266,12 +274,6 @@ function isWrittenBy(token: Token, contexts: readonly ResolverContext[]): boolea
             ),
         ),
     );
-}
-
-function hasConflictingValue(values: Set<string> | undefined, value: string): boolean {
-    if (!values) return false;
-    for (const each of values) if (each !== value) return true;
-    return false;
 }
 
 function hasChanged(earlier: CSSDeclaration | undefined, line: CSSDeclaration): boolean {

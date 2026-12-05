@@ -234,6 +234,19 @@ describe("getCSSBlocks, the modifiers a block's input names", () => {
             ]);
         });
 
+        it("writes the default's values for its modifier when listed before the block that changed them", () => {
+            const [, lightBlock] = getCSSBlocks(brands, [
+                rootBlock,
+                block({ mode: "light" }, '[data-mode="light"]'),
+                darkBlock,
+            ]);
+            expect(written(lightBlock)).toStrictEqual([
+                "--surface: #ffffff",
+                "--primary: #ff0000",
+                "--button: var(--primary)",
+            ]);
+        });
+
         it("writes what a combined block's modifiers provide values for, so it wins over either alone", () => {
             const [, , , both] = getCSSBlocks(brands, [
                 rootBlock,
@@ -310,6 +323,16 @@ describe("getCSSBlocks, the modifiers a block's input names", () => {
                 darkBlock,
                 boldBlock,
                 block({ brand: "plain" }, '[data-brand="plain"]'),
+            ]);
+            expect(written(plain)).toStrictEqual(["--logo: #0018f0", "--badge: #999999"]);
+        });
+
+        it("writes the default for a token another brand changes, when listed before that brand, so it can sit inside it", () => {
+            const [, , plain] = getCSSBlocks(shared, [
+                rootBlock,
+                darkBlock,
+                block({ brand: "plain" }, '[data-brand="plain"]'),
+                boldBlock,
             ]);
             expect(written(plain)).toStrictEqual(["--logo: #0018f0", "--badge: #999999"]);
         });
