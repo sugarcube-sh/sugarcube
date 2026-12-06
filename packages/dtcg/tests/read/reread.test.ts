@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import * as jsonc from "jsonc-parser";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFromMemory } from "../../src/index.js";
 import { getSpan } from "../../src/editor.js";
 import { lightDark, oneSet } from "../token-files.js";
@@ -359,5 +360,66 @@ describe("a reread where two tokens point into each other's parts", () => {
         const x = second.getPermutation().getToken("x");
         expect(x).toBeDefined();
         expect(t?.references[0]?.pointsToToken).toBe(x);
+    });
+});
+
+describe("the files a reread parses", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    const parsedTexts = (reread: () => unknown) => {
+        const parses = vi.spyOn(jsonc, "parseTree");
+        parses.mockClear();
+        reread();
+        return parses.mock.calls.map(([text]) => text);
+    };
+    const chain = () => readFromMemory({ files }).reread({ "colors.json": colors(0.25) });
+
+    it("are every file on a first read's first reread, since a first read keeps none", () => {
+        const first = readFromMemory({ files });
+        expect(parsedTexts(() => first.reread({ "colors.json": colors(0.25) }))).toHaveLength(
+            Object.keys(files).length,
+        );
+    });
+
+    it("are only the ones whose text changed, once a reread has kept its own", () => {
+        const second = chain();
+        let third = second;
+        expect(
+            parsedTexts(() => {
+                third = second.reread({ "colors.json": colors(0.75) });
+            }),
+        ).toStrictEqual([colors(0.75)]);
+        expect(
+            parsedTexts(() => third.reread({ "space.json": files["space.json"] })),
+        ).toStrictEqual([]);
+    });
+
+    it("are only the ones that differ from the latest read, when an earlier read is reread", () => {
+        const second = chain();
+        const third = second.reread({ "colors.json": colors(0.75) });
+        let again = second;
+        expect(
+            parsedTexts(() => {
+                again = second.reread({ "colors.json": colors(0.75) });
+            }),
+        ).toStrictEqual([]);
+        expect(again.getPermutation().getToken("color.red")?.resolvedValue).toStrictEqual(
+            third.getPermutation().getToken("color.red")?.resolvedValue,
+        );
+    });
+
+    it("include a file changed back to an earlier text, and read it as before", () => {
+        const second = chain();
+        let back = second;
+        expect(
+            parsedTexts(() => {
+                back = second.reread({ "colors.json": colors(1) });
+            }),
+        ).toStrictEqual([colors(1)]);
+        expect(back.getPermutation().getToken("color.red")?.resolvedValue).toStrictEqual(
+            before.getPermutation().getToken("color.red")?.resolvedValue,
+        );
     });
 });
