@@ -144,7 +144,7 @@ function reportWrongType(
     return false;
 }
 
-function joinSetting(setting: string, key: string | number): string {
+export function joinSetting(setting: string, key: string | number): string {
     return setting ? `${setting}.${key}` : String(key);
 }
 

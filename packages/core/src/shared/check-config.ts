@@ -14,6 +14,7 @@ import {
     boolean,
     nonEmptyString,
     func,
+    joinSetting,
     array,
     matching,
     number,
@@ -24,6 +25,7 @@ import {
     record,
     string,
 } from "./checks.js";
+import { findNamedModifiers } from "./combinations.js";
 
 const source: Check<string> = (value, setting, issues): value is string => {
     if (!string(value, setting, issues)) return false;
@@ -67,12 +69,47 @@ const selectors: Check<string[]> = (value, setting, issues): value is string[] =
     return nonEmptyStrings(value, setting, issues);
 };
 
-const permutation = object<PermutationConfig>({
+const selectorList = oneOrArray(nonEmptyString, selectors);
+
+const selector: Check<PermutationConfig["selector"]> = (
+    value,
+    setting,
+    issues,
+): value is PermutationConfig["selector"] =>
+    typeof value === "function" || selectorList(value, setting, issues);
+
+const permutationFields = object<PermutationConfig>({
     input: record(string),
-    selector: oneOrArray(nonEmptyString, selectors),
+    selector,
     atRule: optional(string),
     path: optional(string),
 });
+
+const permutation: Check<PermutationConfig> = (
+    value,
+    setting,
+    issues,
+): value is PermutationConfig => {
+    if (!permutationFields(value, setting, issues)) return false;
+    const missing = findModifiersNotInInput(value);
+    for (const { field, modifier } of missing)
+        issues.push({ reason: "not-in-input", setting: joinSetting(setting, field), modifier });
+    return missing.length === 0;
+};
+
+function findModifiersNotInInput(entry: PermutationConfig) {
+    const templates: [string, readonly string[]][] = [
+        ["selector", typeof entry.selector === "function" ? [] : [entry.selector].flat()],
+        ["atRule", entry.atRule === undefined ? [] : [entry.atRule]],
+        ["path", entry.path === undefined ? [] : [entry.path]],
+    ];
+    return templates.flatMap(([field, texts]) =>
+        texts
+            .flatMap(findNamedModifiers)
+            .filter((modifier) => !Object.hasOwn(entry.input, modifier))
+            .map((modifier) => ({ field, modifier })),
+    );
+}
 
 const variables = object<VariablesConfig>({
     path: optional(string),

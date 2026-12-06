@@ -35,10 +35,11 @@ export interface DiagnosticDetailByKind {
     /**
      * An input in {@link ReadOptions.inputs} doesn't match the resolver.
      *
-     * It has no `span`. Its `relatedInformation` points at the modifier in the resolver.
+     * The same problem in several inputs is reported once, for the first. It has no `span`. Its
+     * `relatedInformation` points at the modifier in the resolver.
      */
     "input-invalid": {
-        /** Which input, by its index in {@link ReadOptions.inputs}. */
+        /** Which input, by its index in the list `inputs` gives or returns. */
         readonly input: number;
     } & InputProblem;
     /**

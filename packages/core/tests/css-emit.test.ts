@@ -2034,3 +2034,122 @@ describe("when the tokens come out empty", () => {
         expect(diagnostics.map(({ kind }) => kind)).not.toContain("no-tokens");
     });
 });
+
+describe('a permutation with "*" in its input', () => {
+    const files = {
+        "tokens.resolver.json": {
+            version: "2025.10",
+            sets: { base: { sources: [{ $ref: "base.json" }] } },
+            modifiers: {
+                brand: {
+                    contexts: { house: [], ocean: [{ $ref: "ocean.json" }] },
+                    default: "house",
+                },
+                mode: { contexts: { light: [], dark: [{ $ref: "dark.json" }] }, default: "light" },
+            },
+            resolutionOrder: [
+                { $ref: "#/sets/base" },
+                { $ref: "#/modifiers/brand" },
+                { $ref: "#/modifiers/mode" },
+            ],
+        },
+        "base.json": { accent: color("#3b5bdb"), surface: color("#ffffff") },
+        "ocean.json": { accent: color("#0e7490") },
+        "dark.json": { surface: color("#111318") },
+    };
+
+    it("writes a block for every combination, in the resolver's order, the first modifier changing slowest", () => {
+        const css = cssFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { mode: "*", brand: "*" }, selector: '[data-look="{brand}-{mode}"]' },
+            ],
+        });
+        expect(
+            [...(css ?? "").matchAll(/^(\S.*) \{$/gm)].map(([, selector]) => selector),
+        ).toStrictEqual([
+            ":root",
+            '[data-look="house-light"]',
+            '[data-look="house-dark"]',
+            '[data-look="ocean-light"]',
+            '[data-look="ocean-dark"]',
+        ]);
+    });
+
+    it("fills the at-rule and the path the same way", () => {
+        const written = filesFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                {
+                    input: { mode: "*" },
+                    selector: "[data-brand]",
+                    atRule: "@container style(--mode: {mode})",
+                    path: "{mode}.css",
+                },
+            ],
+        });
+        expect(written.map(({ path }) => path)).toStrictEqual([
+            "variables.css",
+            "light.css",
+            "dark.css",
+        ]);
+        expect(written[2]?.css).toContain("@container style(--mode: dark) {");
+    });
+
+    it("hands a selector function each combination's input", () => {
+        const css = cssFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                {
+                    input: { brand: "*" },
+                    selector: ({ brand }) =>
+                        brand === "house" ? ".house" : [`.${brand}`, `.${brand}-card`],
+                },
+            ],
+        });
+        expect(css).toContain(".house {");
+        expect(css).toContain(".ocean,\n.ocean-card {");
+    });
+
+    it("reports a modifier the resolver doesn't have, and writes nothing for it", () => {
+        const { files: written, diagnostics } = builtFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { size: "*" }, selector: ".{size}" },
+            ],
+        });
+        expect(written[0]?.css).not.toContain("{size}");
+        expect(diagnostics.map(({ kind }) => kind)).toContain("input-invalid");
+    });
+    it("reports a selector function that returns no selector, and writes nothing for it", () => {
+        for (const empty of [[], "", " "]) {
+            const { files: written, diagnostics } = builtFor(files, {
+                permutations: [
+                    { input: {}, selector: ":root" },
+                    {
+                        input: { brand: "*" },
+                        selector: ({ brand }) => (brand === "ocean" ? empty : `.${brand}`),
+                    },
+                ],
+            });
+            expect(written[0]?.css).not.toContain("#0e7490");
+            expect(diagnostics).toContainEqual(
+                expect.objectContaining({
+                    kind: "selector-empty",
+                    severity: "error",
+                    message: "the selector for `brand: ocean, mode: light` is empty",
+                }),
+            );
+        }
+    });
+
+    it("reports a problem with an entry once, however many combinations it has", () => {
+        const { diagnostics } = builtFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { brand: "*", size: "large" }, selector: ".{brand}" },
+            ],
+        });
+        expect(diagnostics.filter(({ kind }) => kind === "input-invalid")).toHaveLength(1);
+    });
+});

@@ -37,7 +37,12 @@ export const PAGES: readonly PageConfig[] = [
         intro: "To read from disk with `node:fs`, use {@link @sugarcube-sh/dtcg/node} instead.",
         entry: MAIN,
         first: ["read", "readFromMemory", "tokenPath"],
-        sections: [{ title: "Read options", names: ["ReadOptions", "ReadText", "TokensInMemory"] }],
+        sections: [
+            {
+                title: "Read options",
+                names: ["ReadOptions", "ChooseInputs", "ReadText", "TokensInMemory"],
+            },
+        ],
     },
     {
         slug: "node",

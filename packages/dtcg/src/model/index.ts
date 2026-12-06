@@ -96,7 +96,7 @@ export type {
     Generator,
     ValidateInput,
 } from "./extension.js";
-export type { ReadOptions, ReadText, TokensInMemory } from "./read-options.js";
+export type { ChooseInputs, ReadOptions, ReadText, TokensInMemory } from "./read-options.js";
 export type {
     Move,
     TokenProperty,

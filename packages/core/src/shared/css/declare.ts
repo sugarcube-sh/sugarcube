@@ -7,6 +7,7 @@ import {
 } from "@sugarcube-sh/dtcg";
 import { type CSSDeclarations, type CSSWriter, createCSSWriter } from "@sugarcube-sh/dtcg/css";
 import type { PermutationConfig, InternalConfig } from "../../types/config.js";
+import { type ListedPermutation, listPermutations } from "../combinations.js";
 import type { AnyDiagnostic } from "../../types/diagnostics.js";
 import {
     type TokenProblem,
@@ -18,11 +19,8 @@ import { findFallbacks } from "./polyfill.js";
 import { findTextZoomProblems } from "./text-zoom.js";
 import { createCSSWriterOptions } from "./writer-options.js";
 
-export interface DeclaredPermutation {
+export interface DeclaredPermutation extends ListedPermutation {
     permutation: Permutation;
-    input: Input;
-    selector: string | readonly string[];
-    atRule?: string;
     path: string;
     declared: CSSDeclarations;
 }
@@ -46,6 +44,8 @@ export interface Declarations {
  * Both `emitCSS` and `getUtilityTokens` use the result.
  * A modifier with no default and no `permutations` in the config declares nothing. Nor does a
  * resolver with no tokens and no other error, which is a `no-tokens` error.
+ * An entry whose input doesn't fit the resolver declares nothing; the read reports it. Nor does one
+ * whose selector is empty, which is reported here.
  *
  * @param tokens - The design tokens read with `createReadOptions`.
  * @param config - The config with its defaults.
@@ -81,17 +81,19 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
         };
     }
 
-    const entries = getDeclaredPermutations(tokens, config, configured, writer);
+    const listed = getDeclaredPermutations(tokens, config, configured, writer);
+    const entries = listed.filter(({ selector }) => hasSelector(selector));
     const permutations = [...new Set(entries.map(({ permutation }) => permutation))];
     const declarations = permutations.map((permutation) => writer.getDeclarations(permutation));
 
     return {
         tokens,
         writer,
-        entries: entries,
+        entries,
         diagnostics: [
             ...tokens.diagnostics,
             ...deprecated,
+            ...findEmptySelectors(listed),
             ...findDefaultsNotFirst(entries),
             ...locateProblems(tokens, [
                 ...findTextZoomProblems(
@@ -126,19 +128,11 @@ function getDeclaredPermutations(
             };
         });
     }
-    return configured.flatMap(({ input, selector, atRule, path }) => {
-        const permutation = findPermutation(tokens, input);
+    return listPermutations(configured, tokens.resolver).flatMap((listed) => {
+        const permutation = findPermutation(tokens, listed.input);
         if (!permutation) return [];
-        return [
-            {
-                permutation,
-                input,
-                selector,
-                path: path ?? config.variables.path,
-                ...(atRule && { atRule }),
-                declared: writer.getDeclarations(permutation),
-            },
-        ];
+        const path = listed.path ?? config.variables.path;
+        return [{ ...listed, permutation, path, declared: writer.getDeclarations(permutation) }];
     });
 }
 
@@ -152,6 +146,18 @@ function findDefaultsNotFirst(toWrite: DeclaredPermutation[]): AnyDiagnostic[] {
         const after = formatSelector(first.selector);
         return [createDiagnostic("default-not-first", { file, selector, after })];
     });
+}
+
+function hasSelector(selector: string | readonly string[]): boolean {
+    return [selector].flat().some((each) => each.trim() !== "");
+}
+
+function findEmptySelectors(listed: DeclaredPermutation[]): AnyDiagnostic[] {
+    return listed
+        .filter(({ selector }) => !hasSelector(selector))
+        .map(({ permutation }) =>
+            createDiagnostic("selector-empty", { permutation: permutation.label }),
+        );
 }
 
 function formatSelector(selector: string | readonly string[]): string {

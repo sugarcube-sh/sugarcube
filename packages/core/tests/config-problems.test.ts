@@ -220,6 +220,39 @@ it("says a setting that must say something is empty", () => {
     ]);
 });
 
+it("says a selector, at-rule or path names a modifier its input doesn't give", () => {
+    expect(
+        mistakesIn({
+            variables: {
+                permutations: [
+                    { input: { brand: "*" }, selector: '[data-mode="{brand}-{mode}"]' },
+                    { input: { brand: "*" }, selector: ".x", atRule: "@container style(--m: {m})" },
+                    { input: { brand: "*" }, selector: ".x", path: "{theme}.css" },
+                ],
+            },
+        }),
+    ).toEqual([
+        "`variables.permutations.0.selector` names `{mode}`, which `input` doesn't give",
+        "`variables.permutations.1.atRule` names `{m}`, which `input` doesn't give",
+        "`variables.permutations.2.path` names `{theme}`, which `input` doesn't give",
+    ]);
+});
+
+it("takes a selector that is a function of the input", () => {
+    expect(
+        mistakesIn({
+            variables: {
+                permutations: [
+                    {
+                        input: { brand: "*" },
+                        selector: ({ brand }: Record<string, string>) => `.${brand}`,
+                    },
+                ],
+            },
+        }),
+    ).toEqual([]);
+});
+
 it("says a list of selectors with nothing in it lists no selectors", () => {
     expect(mistakesIn({ variables: { permutations: [{ input: {}, selector: [] }] } })).toEqual([
         "`variables.permutations.0.selector` lists no selectors",

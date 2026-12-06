@@ -12,6 +12,7 @@ export type {
     BorderPart,
     BorderValue,
     Change,
+    ChooseInputs,
     ColorComponent,
     ColorSpace,
     ColorValue,

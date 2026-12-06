@@ -27,6 +27,10 @@ const diagnosticMessages: { [K in SugarcubeDiagnosticKind]: DiagnosticMessage<K>
         severity: "warning",
         message: () => "the default isn't listed first",
     },
+    "selector-empty": {
+        severity: "error",
+        message: ({ permutation }) => `the selector for \`${permutation}\` is empty`,
+    },
     "fluid-text-zoom": {
         severity: "warning",
         message: () => "won't zoom to 200%",
@@ -128,6 +132,8 @@ export function formatConfigIssue(issue: ConfigIssue): string {
             return `${subject} is empty`;
         case "no-selectors":
             return `${subject} lists no selectors`;
+        case "not-in-input":
+            return `${subject} names \`{${issue.modifier}}\`, which \`input\` doesn't give`;
         case "empty-source":
             return `${subject} is empty: name the group its tokens come from, such as "color.*"`;
         case "wrong-form":

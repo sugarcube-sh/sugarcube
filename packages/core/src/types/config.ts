@@ -24,6 +24,15 @@ export type ColorFallbackStrategy = "native" | "polyfill";
 export type VariableNameFunction = (path: string) => string;
 
 /**
+ * Works out a permutation's selector from its input, such as `({ brand }) => \`.${brand}\``.
+ *
+ * It's called once for each combination a `"*"` in the input stands for.
+ */
+export type SelectorFunction = (
+    input: Readonly<Record<string, string>>,
+) => string | readonly string[];
+
+/**
  * One resolver input, and where its variables are written.
  *
  * @see {@link https://sugarcube.sh/docs/theming/#custom-selectors-the-permutations-api | The permutations API}
@@ -32,21 +41,28 @@ export type PermutationConfig = {
     /**
      * The context for each modifier, such as `{ mode: "dark" }`.
      *
-     * A modifier left out uses its default context.
+     * A modifier left out uses its default context. `"*"` stands for each of its contexts in turn,
+     * so `{ brand: "*", mode: "*" }` writes a block for every brand in every mode.
      */
     readonly input: Readonly<Record<string, string>>;
     /**
      * The selector the variables are written under, such as `'[data-mode="dark"]'`.
      *
-     * An array is joined with commas.
+     * An array is joined with commas. A modifier's name in braces is replaced with its context, so
+     * `'[data-mode="{brand}-{mode}"]'` becomes `'[data-mode="ocean-dark"]'`. A function is called
+     * with the input instead.
      */
-    readonly selector: string | readonly string[];
+    readonly selector: string | readonly string[] | SelectorFunction;
     /**
      * An at-rule to write the block inside, such as `"@media (prefers-color-scheme: dark)"`.
+     *
+     * A modifier's name in braces is replaced with its context, as in `selector`.
      */
     readonly atRule?: string;
     /**
      * A file to write this permutation to, such as `"src/styles/dark.css"`.
+     *
+     * A modifier's name in braces is replaced with its context, as in `selector`.
      *
      * @default `variables.path`
      */

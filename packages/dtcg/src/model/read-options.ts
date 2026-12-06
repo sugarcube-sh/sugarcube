@@ -1,6 +1,18 @@
 import type { ExtensionValidator, Generator } from "./extension.js";
 import type { ParseOptions } from "./parse.js";
 import type { Input } from "./permutation.js";
+import type { Resolver } from "./resolver.js";
+
+/**
+ * Lists the inputs to build for a resolver, such as every context of one modifier.
+ *
+ * @example
+ * const everyMode: ChooseInputs = ({ modifiers }) =>
+ *     modifiers
+ *         .find(({ name }) => name === "mode")
+ *         ?.contexts.map(({ name }) => ({ mode: name })) ?? [];
+ */
+export type ChooseInputs = (resolver: Resolver) => readonly Input[];
 
 /** How to read design tokens. */
 export interface ReadOptions extends ParseOptions {
@@ -8,7 +20,8 @@ export interface ReadOptions extends ParseOptions {
      * Which permutations to build.
      *
      * `"all"` builds every combination of contexts. `"each-context"` builds each context once, with
-     * the other modifiers at their defaults. An array builds the permutations its inputs name. An
+     * the other modifiers at their defaults. An array builds the permutations its inputs name. A
+     * function is handed the resolver, and builds the permutations the inputs it returns name. An
      * input that doesn't fit the resolver is reported, and not built.
      *
      * @default "all"
@@ -17,8 +30,17 @@ export interface ReadOptions extends ParseOptions {
      * // Only dark
      * (await read("tokens.resolver.json", { inputs: [{ mode: "dark" }] })).permutations.label
      * // => "mode: dark"
+     *
+     * @example
+     * // Every mode, in the bold brand
+     * const inputs: ChooseInputs = ({ modifiers }) =>
+     *     modifiers
+     *         .find(({ name }) => name === "mode")
+     *         ?.contexts.map(({ name }) => ({ mode: name, brand: "bold" })) ?? [];
+     * (await read("tokens.resolver.json", { inputs })).permutations.inputs
+     * // => [{ mode: "light", brand: "bold" }, { mode: "dark", brand: "bold" }]
      */
-    inputs?: readonly Input[] | "all" | "each-context";
+    inputs?: readonly Input[] | ChooseInputs | "all" | "each-context";
     /**
      * The most combinations `"all"` builds.
      *

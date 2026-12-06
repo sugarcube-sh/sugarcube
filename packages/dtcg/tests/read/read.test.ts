@@ -538,6 +538,59 @@ describe("the combination limit", () => {
         expect(tokens.permutations.map(({ input }) => input.m3)).toStrictEqual(["on"]);
         expect(tokens.diagnostics).toStrictEqual([]);
     });
+
+    it("asks a function for the inputs, handing it the resolver", () => {
+        const resolver = JSON.stringify({
+            version: "2025.10",
+            modifiers: {
+                theme: { contexts: { light: [], dark: [] }, default: "light" },
+                brand: { contexts: { plain: [], bold: [] }, default: "plain" },
+            },
+            resolutionOrder: [{ $ref: "#/modifiers/theme" }, { $ref: "#/modifiers/brand" }],
+        });
+        const tokens = readFromMemory(
+            { files: { "tokens.resolver.json": resolver } },
+            {
+                inputs: ({ modifiers }) => {
+                    const theme = modifiers.find(({ name }) => name === "theme");
+                    return (theme?.contexts ?? []).map(({ name }) => ({
+                        theme: name,
+                        brand: "bold",
+                    }));
+                },
+            },
+        );
+        expect(tokens.permutations.inputs).toStrictEqual([
+            { theme: "light", brand: "bold" },
+            { theme: "dark", brand: "bold" },
+        ]);
+        expect(tokens.diagnostics).toStrictEqual([]);
+    });
+
+    it("checks the inputs a function returns as it checks a list", () => {
+        const tokens = readFromMemory(
+            { files: { "tokens.resolver.json": withModifiers(2) } },
+            { inputs: () => [{ m0: "on" }, { m0: "sideways" }] },
+        );
+        expect(tokens.permutations.map(({ input }) => input.m0)).toStrictEqual(["on"]);
+        expect(problems(tokens).map(({ kind }) => kind)).toStrictEqual(["input-invalid"]);
+    });
+    it("reports the same problem once, however many inputs have it", () => {
+        const tokens = readFromMemory(
+            { files: { "tokens.resolver.json": withModifiers(2) } },
+            {
+                inputs: [
+                    { m0: "off", size: "large" },
+                    { m0: "on", size: "large" },
+                    { m1: "sideways" },
+                ],
+            },
+        );
+        expect(problems(tokens).map(({ detail }) => detail)).toMatchObject([
+            { input: 0, reason: "unknown-modifier", modifier: "size" },
+            { input: 2, reason: "unknown-context", modifier: "m1", context: "sideways" },
+        ]);
+    });
 });
 
 describe("each context on its own", () => {

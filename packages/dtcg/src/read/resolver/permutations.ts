@@ -1,3 +1,4 @@
+import type { InputProblem } from "../../model/errors.js";
 import type { Input } from "../../model/permutation.js";
 import type { Resolver, ResolverContext } from "../../model/resolver.js";
 import type { ParentSet, Source } from "../../model/source.js";
@@ -23,8 +24,14 @@ export interface LoadedPermutation {
 
 type LoadedPermutations = Pick<Loaded, "permutations">;
 
+type RawInput = Readonly<Record<string, unknown>>;
+
 export interface PermutationOptions {
-    inputs: readonly Readonly<Record<string, unknown>>[] | "all" | "each-context";
+    inputs:
+        | readonly RawInput[]
+        | ((resolver: Resolver) => readonly RawInput[])
+        | "all"
+        | "each-context";
     limit: number;
 }
 
@@ -56,7 +63,7 @@ export function fromResolver(
     diagnostics: DiagnosticCollector,
 ): LoadedPermutations {
     const modifiers = allModifiers(part);
-    const inputs = selectInputs(modifiers, options, diagnostics);
+    const inputs = selectInputs(part, options, diagnostics);
     const findContext = (modifier: string, name: string | undefined) =>
         part.modifiers
             .find((each) => each.name === modifier)
@@ -78,30 +85,46 @@ export function fromResolver(
 type FindContext = (modifier: string, name: string | undefined) => ResolverContext | undefined;
 
 function selectInputs(
-    modifiers: Modifier[],
+    resolver: Resolver,
     { inputs, limit }: PermutationOptions,
     diagnostics: DiagnosticCollector,
 ): Input[] {
+    const modifiers = allModifiers(resolver);
     if (modifiers.length === 0) return [{}];
     if (inputs === "each-context") return getSingleModifierVariations(modifiers);
     if (inputs === "all") return getCombinationsWithinLimit(modifiers, limit, diagnostics);
-    const checked = inputs.flatMap((raw, index) => {
+    const listed = typeof inputs === "function" ? inputs(resolver) : inputs;
+    const reported = new Set<string>();
+    const checked = listed.flatMap((raw, index) => {
         const result = checkInput(modifiers, raw);
         if (result.ok) return [result.input];
-        for (const problem of result.problems) {
-            const span = modifiers.find(({ name }) => name === problem.modifier)?.span;
-            const declared = span && [{ message: relatedMessages.modifierDeclaredHere, span }];
-            diagnostics.add(
-                diagnostic(
-                    "input-invalid",
-                    { input: index, ...problem },
-                    { ...(declared && { relatedInformation: declared }) },
-                ),
-            );
-        }
+        const unreported = result.problems.filter((problem) => {
+            const key = JSON.stringify(problem);
+            if (reported.has(key)) return false;
+            reported.add(key);
+            return true;
+        });
+        for (const problem of unreported) reportInput(modifiers, index, problem, diagnostics);
         return [];
     });
     return distinct(modifiers, checked);
+}
+
+function reportInput(
+    modifiers: Modifier[],
+    index: number,
+    problem: InputProblem,
+    diagnostics: DiagnosticCollector,
+): void {
+    const span = modifiers.find(({ name }) => name === problem.modifier)?.span;
+    const declared = span && [{ message: relatedMessages.modifierDeclaredHere, span }];
+    diagnostics.add(
+        diagnostic(
+            "input-invalid",
+            { input: index, ...problem },
+            { ...(declared && { relatedInformation: declared }) },
+        ),
+    );
 }
 
 function distinct(modifiers: Modifier[], inputs: Input[]): Input[] {
