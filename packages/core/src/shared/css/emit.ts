@@ -9,8 +9,8 @@ import type { Declarations, DeclaredPermutation } from "./declare.js";
  * Writes the CSS variables files.
  *
  * Each permutation is a block under its selector, in its own file or in `variables.path`.
- * A block after the first declares only the tokens its input changes. Unless
- * `variables.redeclareDependents` is false, it also declares the tokens that refer to them.
+ * Each block writes only the values it needs, as `getCSSBlocks` decides. Unless
+ * `variables.redeclareDependents` is false, it also writes the values that refer to them.
  *
  * @param declared - The variables from `declare`.
  * @param config - The config with its defaults.
