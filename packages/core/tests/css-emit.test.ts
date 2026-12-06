@@ -2058,6 +2058,33 @@ describe('a permutation with "*" in its input', () => {
         "dark.json": { surface: color("#111318") },
     };
 
+    it.each([
+        ["after the blocks for one modifier", ["root", "modes", "looks"]],
+        ["before the blocks for one modifier", ["root", "looks", "modes"]],
+        ["before the default", ["looks", "root", "modes"]],
+    ])("writes every combination's block complete, listed %s", (_, order) => {
+        const entries = {
+            root: { input: {}, selector: ":root" },
+            modes: { input: { mode: "*" }, selector: '[data-mode="{mode}"]' },
+            looks: { input: { brand: "*", mode: "*" }, selector: '[data-look="{brand}-{mode}"]' },
+        };
+        const css = cssFor(files, {
+            permutations: order.map((name) => entries[name as keyof typeof entries]),
+        });
+        const looks = [...(css ?? "").matchAll(/^\[data-look="([^"]+)"\] \{\n([^}]*)\}/gm)];
+        expect(
+            looks.map(([, look, body]) => [
+                look,
+                [...(body ?? "").matchAll(/--[\w-]+/g)].map(String),
+            ]),
+        ).toStrictEqual([
+            ["house-light", ["--accent", "--surface"]],
+            ["house-dark", ["--accent", "--surface"]],
+            ["ocean-light", ["--accent", "--surface"]],
+            ["ocean-dark", ["--accent", "--surface"]],
+        ]);
+    });
+
     it("writes a block for every combination, in the resolver's order, the first modifier changing slowest", () => {
         const css = cssFor(files, {
             permutations: [
