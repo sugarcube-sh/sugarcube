@@ -882,7 +882,7 @@ describe("the group a generator is given", () => {
     const recorder = defineGenerator({
         extension: ["com.example", "steps"],
         messages: {},
-        generate: (group) => {
+        generate: ({ group }) => {
             given.push(group);
             return { ok: true, value: [] };
         },
@@ -932,7 +932,7 @@ describe("the top level of a file, to a generator or an extension check", () => 
     const seen: { generator?: unknown; validator?: unknown[] } = { validator: [] };
     const steps = defineGenerator({
         extension: ["com.example", "steps"],
-        generate: (group) => {
+        generate: ({ group }) => {
             seen.generator = group;
             return { ok: false, errors: [{ jsonPath: [], reason: "nope" }] };
         },
@@ -941,7 +941,7 @@ describe("the top level of a file, to a generator or an extension check", () => 
     const notes = defineExtensionValidator({
         key: "com.example",
         appliesTo: ["group"],
-        validate: (on) => {
+        validate: ({ owner: on }) => {
             seen.validator?.push(on);
             return [];
         },

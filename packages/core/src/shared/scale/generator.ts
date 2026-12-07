@@ -9,7 +9,7 @@ const toDimensionJSON = ({ value, unit }: DimensionValue) => ({ value, unit });
 export const scaleGenerator = defineGenerator({
     extension: [SUGARCUBE_NAMESPACE, "scale"],
     messages: ErrorMessages.SCALE_RECIPE,
-    generate: (_group, extension, options) => {
+    generate: ({ extension, options }) => {
         const recipe = readScaleRecipe(extension, options);
         if (!recipe.ok) return recipe;
         return {

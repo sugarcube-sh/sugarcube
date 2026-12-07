@@ -45,7 +45,7 @@ const generators = {
             "not-a-count": ({ steps }: { steps: unknown }) =>
                 `\`steps\` must be a whole number above 0, not ${JSON.stringify(steps)}`,
         },
-        generate: (_group, steps) =>
+        generate: ({ extension: steps }) =>
             typeof steps === "number" && Number.isInteger(steps) && steps > 0
                 ? {
                       ok: true,
@@ -62,7 +62,7 @@ const generators = {
             "count-not-a-number": ({ count }: { count: unknown }) =>
                 `\`count\` must be a number, not ${JSON.stringify(count)}`,
         },
-        generate: (_group, ramp) => {
+        generate: ({ extension: ramp }) => {
             const { count, size, color } = ramp as {
                 count?: unknown;
                 size?: unknown;
@@ -100,7 +100,7 @@ const generators = {
     }),
     sized: defineGenerator({
         extension: ["com.example", "sized"],
-        generate: (_group, extension, options) => {
+        generate: ({ extension, options }) => {
             const reader = createExtensionReader<Record<never, never>>(options);
             const size = reader.read("dimension", (extension as { size?: unknown }).size, ["size"]);
             return reader.result(
@@ -111,7 +111,7 @@ const generators = {
     counted: defineGenerator({
         extension: ["com.example", "counted"],
         schema: countSchema,
-        generate: (_group, { count }) => ({
+        generate: ({ extension: { count } }) => ({
             ok: true,
             value: Array.from({ length: count }, (_, i) => ({
                 name: String(i + 1),
@@ -131,7 +131,7 @@ const validators = {
         key: "com.example",
         appliesTo: ["color"],
         messages: { "no-outline": () => "`outline` is missing" },
-        validate: (_token, extension, options) => {
+        validate: ({ extension, options }) => {
             const { outline } = extension as { outline?: unknown };
             if (outline === undefined) return [{ jsonPath: [], reason: "no-outline" }];
             const parsed = parseValue("dimension", outline, {

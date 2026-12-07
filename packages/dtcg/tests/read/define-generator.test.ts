@@ -67,7 +67,7 @@ describe("defineGenerator", () => {
         defineGenerator({
             extension: ["com.example", "scale"],
             schema: ratioSchema,
-            generate: (_group, extension) => {
+            generate: ({ extension }) => {
                 expectTypeOf(extension).toEqualTypeOf<{ ratio: number }>();
                 return { ok: true, value: [] };
             },
@@ -77,7 +77,7 @@ describe("defineGenerator", () => {
     it("leaves the extension unknown without a schema", () => {
         defineGenerator({
             extension: ["com.example", "scale"],
-            generate: (_group, extension) => {
+            generate: ({ extension }) => {
                 expectTypeOf(extension).toEqualTypeOf<unknown>();
                 return { ok: true, value: [] };
             },
@@ -92,7 +92,7 @@ describe("defineExtensionValidator", () => {
             appliesTo: ["number"],
             schema: ratioSchema,
             messages,
-            validate: (_on, extension) => {
+            validate: ({ extension }) => {
                 expectTypeOf(extension).toEqualTypeOf<{ ratio: number }>();
                 return extension.ratio > 1
                     ? []

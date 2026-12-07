@@ -60,5 +60,5 @@ export const fluidValidator = defineExtensionValidator({
     key: SUGARCUBE_NAMESPACE,
     appliesTo: ["dimension"],
     messages: ErrorMessages.FLUID_EXTENSION,
-    validate: (_token, ours, options) => readFluid(ours, options),
+    validate: ({ extension: ours, options }) => readFluid(ours, options),
 });

@@ -8,7 +8,7 @@ const opacityRamp = defineGenerator({
         "steps-out-of-range": ({ steps }: { steps: unknown }) =>
             `\`steps\` must be a number from 1 to 20, not ${JSON.stringify(steps)}`,
     },
-    generate: (_group, steps) => {
+    generate: ({ extension: steps }) => {
         if (typeof steps !== "number" || steps < 1 || steps > 20) {
             return {
                 ok: false,

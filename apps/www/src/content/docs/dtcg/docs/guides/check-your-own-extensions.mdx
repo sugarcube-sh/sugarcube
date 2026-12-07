@@ -36,7 +36,7 @@ const fluid = defineExtensionValidator({
     "not-a-boolean": ({ fluid }: { fluid: unknown }) =>
       `\`fluid\` must be true or false, not ${JSON.stringify(fluid)}`,
   },
-  validate: (owner, extension) => {
+  validate: ({ extension }) => {
     const { fluid } = extension as { fluid?: unknown };
     return typeof fluid === "boolean"
       ? []
