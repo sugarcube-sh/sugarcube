@@ -420,7 +420,7 @@ describe("getChangesSince", () => {
     it("gives the tokens a generator made, marked as generated, and the extension's change on its group", () => {
         const steps = defineGenerator({
             extension: ["com.example", "steps"],
-            generate: (_group, extension) => ({
+            generate: ({ extension }) => ({
                 ok: true,
                 value: [{ name: "1", $value: extension as number }],
             }),

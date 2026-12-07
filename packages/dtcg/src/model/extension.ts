@@ -32,21 +32,9 @@ export interface ExtensionValidator {
      *
      * An error's `jsonPath` starts at the extension. With `createExtensionReader`, return the
      * reader's `result` as it is.
-     *
-     * @param owner - The token or group, by its path and type.
-     * @param extension - Your extension's data, or the schema's output if there's a `schema`.
-     * @param options - How the read reads values. Pass them to `createExtensionReader` or
-     * `parseValue` to read values the same way.
      */
     validate?(
-        owner: {
-            /** Where it is, such as `"color.brand"`; `""` for the top level of a file. */
-            path: string;
-            /** The token's type, or `"group"`. */
-            type: TokenType | "group";
-        },
-        extension: unknown,
-        options: ParseOptions,
+        input: ValidateInput,
     ): (ExtensionError | ValueError | IgnoredProperty)[] | ExtensionResult<unknown>;
 }
 
@@ -151,23 +139,57 @@ export interface Generator {
      * Returns the tokens an extension makes, or why it isn't valid.
      *
      * An error's `jsonPath` starts at the extension. If it isn't valid, the group gets no tokens.
-     *
-     * @param group - The group, by its path and type.
-     * @param extension - Your extension's data, or the schema's output if there's a `schema`.
-     * @param options - How the read reads values. Pass them to `createExtensionReader` or
-     * `parseValue` to read values the same way.
      */
-    generate(
-        group: {
-            /** Where it is, such as `"color.brand"`; `""` for the top level of a file. */
-            path: string;
-            /**
-             * The type its tokens take, as {@link Group.type} gives it. It's absent if there's
-             * none.
-             */
-            type?: TokenType;
-        },
-        extension: unknown,
-        options: ParseOptions,
-    ): ExtensionResult<GeneratedToken[]>;
+    generate(input: GenerateInput): ExtensionResult<GeneratedToken[]>;
+}
+
+/**
+ * What {@link ExtensionValidator.validate} is given.
+ *
+ * @example
+ * // A validator that reads a fluid range from its extension
+ * validate: ({ extension, options }) => readFluid(extension, options)
+ */
+export interface ValidateInput<E = unknown> {
+    /** The token or group, by its path and type. */
+    owner: {
+        /** Where it is, such as `"color.brand"`; `""` for the top level of a file. */
+        path: string;
+        /** The token's type, or `"group"`. */
+        type: TokenType | "group";
+    };
+    /** Your extension's data, or the schema's output if there's a `schema`. */
+    extension: E;
+    /**
+     * How the read reads values. Pass them to `createExtensionReader` or `parseValue` to read
+     * values the same way.
+     */
+    options: ParseOptions;
+}
+
+/**
+ * What {@link Generator.generate} is given.
+ *
+ * @example
+ * // A generator that makes one step for each count
+ * generate: ({ extension }) => ({ ok: true, value: makeSteps(extension) })
+ */
+export interface GenerateInput<E = unknown> {
+    /** The group, by its path and type. */
+    group: {
+        /** Where it is, such as `"color.brand"`; `""` for the top level of a file. */
+        path: string;
+        /**
+         * The type its tokens take, as {@link Group.type} gives it. It's absent if there's
+         * none.
+         */
+        type?: TokenType;
+    };
+    /** Your extension's data, or the schema's output if there's a `schema`. */
+    extension: E;
+    /**
+     * How the read reads values. Pass them to `createExtensionReader` or `parseValue` to read
+     * values the same way.
+     */
+    options: ParseOptions;
 }

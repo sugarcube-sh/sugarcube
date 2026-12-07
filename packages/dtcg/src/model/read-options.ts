@@ -41,7 +41,7 @@ export interface ReadOptions extends ParseOptions {
     /**
      * Called as each stage of reading finishes, with how long it took in milliseconds.
      *
-     * The stages, in order:
+     * The stages today, in order:
      *
      * - `"load"`: reading the entry file, the resolver and every file it lists.
      * - `"generate"`: running {@link ReadOptions.generators | generators}.
@@ -50,6 +50,8 @@ export interface ReadOptions extends ParseOptions {
      * - `"build"`: resolving every value and making the tokens and groups.
      * - `"validate-extensions"`: running
      *   {@link ReadOptions.extensionValidators | extension validators}.
+     *
+     * @experimental
      */
     onStage?: (
         stage: "load" | "generate" | "merge" | "build" | "validate-extensions",

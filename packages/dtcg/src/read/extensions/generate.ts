@@ -7,6 +7,7 @@ import type {
     ExtensionError,
     ExtensionMessages,
     GeneratedToken,
+    GenerateInput,
     Generator,
 } from "../../model/extension.js";
 import type { IgnoredProperty, ParseOptions, ValueError } from "../../model/parse.js";
@@ -52,7 +53,7 @@ interface Extension {
  *         "not-a-count": ({ steps }: { steps: unknown }) =>
  *             `\`steps\` must be a whole number above 0, not ${JSON.stringify(steps)}`,
  *     },
- *     generate: (group, steps) =>
+ *     generate: ({ extension: steps }) =>
  *         typeof steps === "number"
  *             ? {
  *                   ok: true,
@@ -71,11 +72,7 @@ export function defineGenerator<
     generator: Omit<Generator, "schema" | "messages" | "generate"> & {
         schema?: S;
         messages?: M;
-        generate: (
-            group: Parameters<Generator["generate"]>[0],
-            extension: SchemaOutput<S>,
-            options: ParseOptions,
-        ) =>
+        generate: (input: GenerateInput<SchemaOutput<S>>) =>
             | { ok: true; value: GeneratedToken[]; ignored?: IgnoredProperty[] }
             | {
                   ok: false;
@@ -155,8 +152,11 @@ class GeneratorRun {
         }
 
         const type = toValidType(settings.type);
-        const owner = { path: group, ...(type && { type }) };
-        const result = generator.generate(owner, passed.value, this.#parseOptions);
+        const result = generator.generate({
+            group: { path: group, ...(type && { type }) },
+            extension: passed.value,
+            options: this.#parseOptions,
+        });
         if (result.ignored) this.#reportProblems(call, result.ignored, this.#reportedIgnored);
         if (!result.ok) {
             this.#reportProblems(call, result.errors, this.#reported);

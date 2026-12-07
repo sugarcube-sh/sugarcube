@@ -5,6 +5,7 @@ import type {
     ExtensionMessages,
     ExtensionResult,
     ExtensionValidator,
+    ValidateInput,
 } from "../../model/extension.js";
 import type { Permutation, Input } from "../../model/permutation.js";
 import type { StandardSchemaV1 } from "../../standard-schema.js";
@@ -22,7 +23,7 @@ import { findSettings } from "../merge/settings.js";
 import type { Merged } from "../merge/merge.js";
 import type { MergedPermutation } from "../merge/merge-permutations.js";
 
-type ExtensionOwner = Parameters<NonNullable<ExtensionValidator["validate"]>>[0];
+type ExtensionOwner = ValidateInput["owner"];
 
 /**
  * Defines an {@link ExtensionValidator}.
@@ -41,7 +42,7 @@ type ExtensionOwner = Parameters<NonNullable<ExtensionValidator["validate"]>>[0]
  *         "not-a-boolean": ({ fluid }: { fluid: unknown }) =>
  *             `\`fluid\` must be true or false, not ${JSON.stringify(fluid)}`,
  *     },
- *     validate: (token, extension) => {
+ *     validate: ({ extension }) => {
  *         const { fluid } = extension as { fluid?: unknown };
  *         return typeof fluid === "boolean"
  *             ? []
@@ -56,11 +57,7 @@ export function defineExtensionValidator<
     validator: Omit<ExtensionValidator, "schema" | "messages" | "validate"> & {
         schema?: S;
         messages?: M;
-        validate?: (
-            owner: ExtensionOwner,
-            extension: SchemaOutput<S>,
-            options: ParseOptions,
-        ) =>
+        validate?: (input: ValidateInput<SchemaOutput<S>>) =>
             | (ExtensionError<NoInfer<M>> | ValueError | IgnoredProperty)[]
             | ExtensionResult<unknown, NoInfer<M>>;
     },
@@ -149,7 +146,13 @@ class ExtensionValidation {
 
         const passed = checkSchema(validator.schema, value, validator.key);
         const problems = passed.ok
-            ? toProblems(validator.validate?.(owner, passed.value, this.#parseOptions) ?? [])
+            ? toProblems(
+                  validator.validate?.({
+                      owner,
+                      extension: passed.value,
+                      options: this.#parseOptions,
+                  }) ?? [],
+              )
             : passed.problems;
         const extension: CheckedExtension = {
             keyPath: [validator.key],

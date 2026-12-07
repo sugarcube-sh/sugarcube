@@ -7,7 +7,7 @@ const rgb = (red: number) => ({ colorSpace: "srgb", components: [red, 0, 0] });
 const steps = defineGenerator({
     extension: ["com.example", "steps"],
     messages: {},
-    generate: (_group, count: unknown) => ({
+    generate: ({ extension: count }) => ({
         ok: true,
         value: Array.from({ length: Number(count) }, (_, i) => ({
             name: `${i + 1}`,

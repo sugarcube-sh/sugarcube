@@ -16,7 +16,7 @@ declare function expandScale(settings: ScaleSettings): GeneratedToken[];
 const scales = defineGenerator({
     extension: ["com.example", "scale"],
     schema: scaleSettings,
-    generate: (_group, settings) => ({ ok: true, value: expandScale(settings) }),
+    generate: ({ extension: settings }) => ({ ok: true, value: expandScale(settings) }),
 });
 
 const toolExtensions = defineExtensionValidator({

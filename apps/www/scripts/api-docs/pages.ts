@@ -287,12 +287,13 @@ export const PAGES: readonly PageConfig[] = [
                 title: "Validators",
                 names: [
                     "ExtensionValidator",
+                    "ValidateInput",
                     "ExtensionMessages",
                     "ExtensionError",
                     "StandardSchemaV1",
                 ],
             },
-            { title: "Generators", names: ["Generator", "GeneratedToken"] },
+            { title: "Generators", names: ["Generator", "GenerateInput", "GeneratedToken"] },
         ],
     },
 ];

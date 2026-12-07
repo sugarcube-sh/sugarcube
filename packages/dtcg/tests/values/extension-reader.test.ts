@@ -117,7 +117,7 @@ describe("a reader's result returned from validate", () => {
             key: "com.example",
             appliesTo: ["dimension"],
             messages,
-            validate: (_token, extension, options) => {
+            validate: ({ extension, options }) => {
                 const reader = createExtensionReader<typeof messages>(options);
                 const { min, max } = extension as { min?: unknown; max?: unknown };
                 reader.read("dimension", min, ["min"]);

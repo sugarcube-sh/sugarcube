@@ -587,7 +587,7 @@ describe("diagnostic messages from read", () => {
             "not-a-count": ({ steps }: { steps: unknown }) =>
                 `\`steps\` must be a whole number above 0, not ${JSON.stringify(steps)}`,
         },
-        generate: (_group, extension) => ({
+        generate: ({ extension }) => ({
             ok: false,
             errors: [{ jsonPath: [], reason: "not-a-count", data: { steps: extension } }],
         }),
@@ -615,7 +615,7 @@ describe("diagnostic messages from read", () => {
                     help: "use a whole number above 0",
                 }),
             },
-            generate: (_group, extension) => ({
+            generate: ({ extension }) => ({
                 ok: false,
                 errors: [{ jsonPath: [], reason: "not-a-count", data: { steps: extension } }],
             }),
