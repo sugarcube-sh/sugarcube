@@ -1,0 +1,92 @@
+---
+title: "Introducing dtcg"
+description: "Introducing @sugarcube-sh/dtcg, an open-source TypeScript library for reading, validating and resolving DTCG design tokens."
+draft: true
+publishDate: "2026-12-09"
+---
+
+Today I’m excited to announce the release of something I hope will be useful to people beyond the current sugarcube community.
+
+It's called `dtcg` (`@sugarcube-sh/dtcg`) and it's a TypeScript library for reading and working with (yes, you guessed it) DTCG design tokens and resolver documents.
+
+Much of the work involved in building token-related tooling is the same regardless of what you want those tools to do. My hope is that `dtcg` will save some people from having to do that work themselves.
+
+Rather than implement the DTCG specifications yourself, build on a library that has done the hard work for you.
+
+The library passes every test in the community group's conformance suite. I've also paid a lot of attention to performance, particularly when working with large token systems.
+
+As of today, `dtcg` is also sugarcube's token engine. If you’re an existing sugarcube user, I’ve written a [separate post about the change and a few things to be aware of when upgrading].
+
+## The library
+
+At its most basic, `dtcg` takes care of reading, validating and resolving your design tokens.
+
+A considerable amount of work has gone into thinking about what information someone building design token tooling might need and how best to make that information available to them.
+
+If a token contains an invalid reference, for example, `dtcg` can tell you exactly where in the source file that reference was written. If you’re building a linter or a language server, that is information you’re going to want.
+
+```ts
+import { read } from "@sugarcube-sh/dtcg/node";
+
+const tokens = await read("tokens.resolver.json");
+
+for (const problem of tokens.diagnostics) {
+  console.log(
+    `${problem.span?.file}:${problem.span?.start.line} ${problem.message}`
+  );
+}
+
+// color.json:16 `color.bleu.500` does not exist
+```
+
+There is also an API for working with the different permutations of a resolver.[^1] You might, for example, be interested in how a particular token resolves across every theme.
+
+```ts
+import { toCSSValue } from "@sugarcube-sh/dtcg/css";
+import { read } from "@sugarcube-sh/dtcg/node";
+
+const tokens = await read("tokens.resolver.json");
+
+const groups = tokens.groupPermutationsBy((permutation) =>
+    toCSSValue(permutation.getToken("color.background"))
+);
+
+for (const { result, permutations } of groups) {
+    console.log(permutations.label, result);
+}
+
+// mode: light  rgb(255 255 255)
+// mode: dark   rgb(51 51 51)
+```
+
+The point is, you can use `dtcg` to build almost any design token-related tool you can think of: an editor extension, a token linter, a visualisation of the relationships between tokens... You could also use it to build your own alternative to sugarcube!
+
+## How it came about
+
+For much of this year I've been working on a graphical user interface for sugarcube.
+
+Fairly early on in that process, it became apparent that sugarcube's existing parser was not going to cut it.
+
+That parser had been built with one use case in mind: generating CSS from tokens. When you're building something like that, there is a lot of data about the tokens you can either throw away or not bother to collect in the first place.
+
+But when you're building tools that allow people to do things like inspect, analyze, and edit their tokens, that data becomes super important.
+
+I needed a more robust foundation on which to build.
+
+## Enter the community again
+
+At the same time as I was mulling this over - and, to be honest, putting it off - a couple of people gave me an important push.
+
+The first was Binyamin Green, who [expressed a desire for a low-level DTCG lib](https://github.com/sugarcube-sh/sugarcube/discussions/153). I'm hoping he will have time to help improve `dtcg` in the near future, especially as it currently only does part of what he was asking for.
+
+The second was Scott Riley, who was in search of a library that could, to paraphrase him slightly, make the structured data behave again.
+
+Without both of them saying something, I might never have had the motivation or courage to try to build `dtcg`. Thank you to both. 
+
+## Give it a go
+
+The library is MIT licensed, available on [npm](https://www.npmjs.com/package/@sugarcube-sh/dtcg) and has its own [documentation](https://sugarcube.sh/dtcg/docs/getting-started/introduction/).
+
+If you or your team are building some design token tooling, I’d love for you to give it a go. And if the library doesn’t do what you need it to do, or there is something you think it could do better, please [open an issue](https://github.com/sugarcube-sh/sugarcube/issues) or [start a discussion](https://github.com/sugarcube-sh/sugarcube/discussions).
+
+If you’d like to support the ongoing development of sugarcube, the project is on Open Collective, which also accommodates organisational contributions. You can also support my work through GitHub Sponsors.
