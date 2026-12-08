@@ -127,11 +127,13 @@ describe("generate --watch", () => {
             const before = text(variables());
 
             await tokens({ color: { ink: color("#111111"), text: { $value: "{color.inc}" } } });
-            await until(() => output().includes("No CSS was written."), "the problem");
+            await until(() => output().includes("error[missing-reference]"), "the problem");
 
             expect(output()).toContain(
-                "tokens/base.json:8:17  error[missing-reference]\n  `color.inc` does not exist\n",
+                "[sugarcube] tokens/base.json:8:17  error[missing-reference]\n  `color.inc` does not exist\n",
             );
+            expect(output()).not.toContain("1 error.");
+            expect(output()).not.toContain("No CSS was written.");
             expect(output()).toContain("did you mean `color.ink`?");
             expect(text(variables())).toBe(before);
 
@@ -147,7 +149,8 @@ describe("generate --watch", () => {
             await writeFile(join(dir, "tokens/base.json"), `{ "color": { "ink": `);
             const { output, until } = await ready();
 
-            expect(output()).toContain("No CSS was written.");
+            expect(output()).toMatch(/^\[sugarcube\] tokens\/base\.json:\d+:\d+ {2}error\[/m);
+            expect(output()).not.toContain("No CSS was written.");
             expect(existsSync(variables())).toBe(false);
 
             await tokens({ color: { ink: color("#444444") } });
@@ -173,7 +176,7 @@ describe("generate --watch", () => {
             const { output, until } = await ready();
 
             await resolver(["base.json", "more.json"]);
-            await until(() => output().includes("No CSS was written."), "the missing file");
+            await until(() => /^\[sugarcube\] .* {2}error\[/m.test(output()), "the missing file");
 
             await tokens({ color: { paper: color("#888888") } }, "more.json");
             await until(() => text(variables()).includes("#888888"), "the new file read");
@@ -213,7 +216,7 @@ describe("generate --watch", () => {
             await rm(join(dir, "sugarcube.config.ts"));
             await until(() => output().includes("invalid-config"), "the config's problem");
             expect(output()).toMatch(
-                /^sugarcube\.config\.ts {2}error\[invalid-config\]\n {2}.*deleted/m,
+                /^\[sugarcube\] sugarcube\.config\.ts {2}error\[invalid-config\]\n {2}.*deleted/m,
             );
             expect(defaults.filter((path) => existsSync(join(dir, path)))).toEqual([]);
 
@@ -246,7 +249,9 @@ describe("generate --watch", () => {
 
             await writeFile(join(dir, "sugarcube.config.ts"), "export default { variables: ;");
             await until(() => listed() > 0, "the config's problem");
-            expect(output()).toMatch(/^sugarcube\.config\.ts {2}error\[invalid-config\]/m);
+            expect(output()).toMatch(
+                /^\[sugarcube\] sugarcube\.config\.ts {2}error\[invalid-config\]/m,
+            );
             const afterTheConfigSave = await settled();
 
             await tokens({ color: { ink: color("#777777") } });

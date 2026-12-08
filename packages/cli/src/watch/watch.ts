@@ -18,8 +18,7 @@ import {
     rescan,
 } from "../build.js";
 import { type ConfigFlags, loadConfig } from "../config.js";
-import { ErrorMessages } from "../constants/error-messages.js";
-import { printProblems, getProblemContext } from "../problems.js";
+import { printLabelledProblems, getProblemContext } from "../problems.js";
 import { type WatchChange, type WatchTargets, startWatcher } from "./watcher.js";
 
 export interface WatchFlags extends ConfigFlags {
@@ -43,13 +42,10 @@ export async function watch(flags: WatchFlags, initialConfig: LoadedConfig): Pro
     const live = createLiveTokens(() => getTokensOnDisk(loaded.config), { onError });
 
     const writeIfValid = async (built: BuildResult, files: CSSFileOutput): Promise<boolean> => {
-        const failed = printProblems(
+        const failed = printLabelledProblems(
             [...configProblems, ...built.diagnostics],
             getProblemContext(built),
-            {
-                onlyErrors: flags.silent,
-                failureText: ErrorMessages.NO_CSS_WRITTEN(),
-            },
+            { onlyErrors: flags.silent },
         );
         if (failed) return false;
         await writeCSSFiles(files);
