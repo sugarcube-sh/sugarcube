@@ -107,9 +107,9 @@ const TOKEN_TYPES_BY_PROPERTY: Record<string, TokenType[]> = {
  *
  * @param tokens - The tokens from `getUtilityTokens`.
  * @param classes - The config's `utilities.classes`.
- * @param options.tokensMayBeMissing - Whether a file or the resolver couldn't be read, or there
- * are no tokens at all, so some tokens may be missing. An entry that makes no classes, or a
- * safelist name with no token, isn't reported then, since its tokens may be among them.
+ * @param options.tokensMayBeMissing - Whether reading the tokens had an error, so some tokens
+ * may be missing. An entry that makes no classes, or a safelist name with no token, isn't
+ * reported then, since its tokens may be among them.
  *
  * @example
  * createUtilityRules(tokens, config.utilities.classes).prefixes.map(({ prefix }) => prefix)
