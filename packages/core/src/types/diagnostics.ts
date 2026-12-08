@@ -56,6 +56,7 @@ export type ConfigIssue =
     | { reason: "exports-nothing"; file: string };
 
 export interface SugarcubeDiagnosticDetailByKind {
+    "no-tokens": Record<string, never>;
     "default-required": { modifiers: string[] };
     "default-not-first": { file: string; selector: string; after: string };
     "fluid-text-zoom": { from: number; to: number };

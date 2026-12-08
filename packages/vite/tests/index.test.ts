@@ -231,6 +231,23 @@ describe("sugarcube's Vite plugin", () => {
         expect(context.configProblems).toEqual([]);
     });
 
+    it("keeps the last CSS, with no tick, when a save leaves the resolver with no tokens", async () => {
+        await project();
+        const { context, css, logged } = await serve();
+        const generated = () => logged.filter((line) => line.includes("✓ Generated")).length;
+        const before = generated();
+
+        const reload = reloaded(context);
+        await tokens({});
+        await reload;
+
+        expect(logged.join("\n")).toMatch(
+            /^\[sugarcube\] tokens\/tokens\.resolver\.json:1:1 {2}error\[no-tokens\]\n {2}the resolver has no tokens/m,
+        );
+        expect(await css("text-ink")).toContain("--color-ink: #111111");
+        expect(generated()).toBe(before);
+    });
+
     it("prints each problem as its own error or warning", async () => {
         await project();
         const { context, logged, warned } = await serve();
@@ -504,6 +521,22 @@ describe("vite build", () => {
         });
 
         await expect(built).rejects.toThrow("`color.inc` does not exist");
+    });
+
+    it("fails when the resolver has no tokens", async () => {
+        await project();
+        await tokens({});
+        const plugins = await sugarcube();
+
+        const built = build({
+            root: folder,
+            configFile: false,
+            logLevel: "silent",
+            plugins,
+            build: { write: false },
+        });
+
+        await expect(built).rejects.toThrow("the resolver has no tokens");
     });
 
     it("lists warnings, and builds", async () => {

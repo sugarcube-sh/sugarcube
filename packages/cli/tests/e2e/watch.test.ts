@@ -70,9 +70,9 @@ describe("generate --watch", () => {
         );
     }
 
-    function watch(): Watching {
+    function watch(flags: string[] = []): Watching {
         let output = "";
-        child = spawn("node", [CLI_PATH, "generate", "--watch"], {
+        child = spawn("node", [CLI_PATH, "generate", "--watch", ...flags], {
             cwd: dir,
             env: { ...process.env, ...PLAIN_OUTPUT },
         });
@@ -94,8 +94,8 @@ describe("generate --watch", () => {
         return { output: () => output, until };
     }
 
-    async function ready(): Promise<Watching> {
-        const watching = watch();
+    async function ready(flags: string[] = []): Promise<Watching> {
+        const watching = watch(flags);
         await watching.until(() => watching.output().includes("Watching"), "the watcher");
         return watching;
     }
@@ -139,6 +139,41 @@ describe("generate --watch", () => {
 
             await tokens({ color: { ink: color("#333333") } });
             await until(() => text(variables()).includes("#333333"), "the fixed CSS");
+        },
+    );
+
+    it(
+        "keeps the last CSS, with no tick, when a save leaves the resolver with no tokens",
+        { timeout: TEST_TIMEOUT },
+        async () => {
+            const { output, until } = await ready();
+            const before = text(variables());
+            const ticks = () => output().split("✓ Generated").length;
+            const ticked = ticks();
+
+            await tokens({});
+            await until(() => output().includes("error[no-tokens]"), "the problem");
+
+            expect(output()).toContain(
+                "[sugarcube] tokens/tokens.resolver.json:1:1  error[no-tokens]\n  the resolver has no tokens",
+            );
+            expect(text(variables())).toBe(before);
+            expect(ticks()).toBe(ticked);
+        },
+    );
+
+    it(
+        "says there's no CSS to write, with no tick, when there is none",
+        { timeout: TEST_TIMEOUT },
+        async () => {
+            await writeFile(
+                join(dir, "sugarcube.config.ts"),
+                `export default { resolver: "tokens/tokens.resolver.json" };\n`,
+            );
+            const { output } = await ready(["--utilities-only"]);
+
+            expect(output()).toContain("[sugarcube] No CSS to write.");
+            expect(output()).not.toContain("✓ Generated");
         },
     );
 

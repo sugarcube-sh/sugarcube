@@ -1,4 +1,4 @@
-import type { DesignTokens, DiagnosticKind } from "@sugarcube-sh/dtcg";
+import type { DesignTokens } from "@sugarcube-sh/dtcg";
 import type { InternalConfig } from "../types/config.js";
 import type { AnyDiagnostic } from "../types/diagnostics.js";
 import type { CSSFileOutput } from "../types/generate.js";
@@ -8,10 +8,11 @@ import { type UtilityRule, type ClassPrefix, createUtilityRules } from "./utilit
 import { getUtilityTokens } from "./utilities/tokens.js";
 import { locateProblems } from "./diagnostics.js";
 
-const MAY_LEAVE_TOKENS_MISSING: ReadonlySet<DiagnosticKind> = new Set([
+const MAY_LEAVE_TOKENS_MISSING: ReadonlySet<AnyDiagnostic["kind"]> = new Set([
     "file-not-found",
     "invalid-json",
     "resolver-invalid",
+    "no-tokens",
 ]);
 
 export interface UtilityCSS {
@@ -54,7 +55,7 @@ export function generateCSS(
     const utilityRules =
         utilities && Object.keys(classes).length > 0
             ? createUtilityRules(getUtilityTokens(declared), classes, {
-                  tokensMayBeMissing: tokens.diagnostics.some(({ kind }) =>
+                  tokensMayBeMissing: declared.diagnostics.some(({ kind }) =>
                       MAY_LEAVE_TOKENS_MISSING.has(kind),
                   ),
               })

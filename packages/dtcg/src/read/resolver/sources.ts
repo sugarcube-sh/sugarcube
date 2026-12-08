@@ -57,6 +57,7 @@ export type ExpandedItem =
     | { kind: "modifier"; modifier: ModifierDefinition; contexts: Map<string, SourceEntry[]> };
 
 export interface LoadedSource {
+    kind: SourcePiece["kind"];
     file: string;
     pointer?: string;
     json?: JsonFile;
@@ -131,6 +132,7 @@ function openSource(files: Files, resolver: CheckedResolver, piece: SourcePiece)
     const overridden = piece.overriddenKeys && { overriddenKeys: piece.overriddenKeys };
     if (piece.kind === "inline") {
         return {
+            kind: "inline",
             file: resolver.file.path,
             pointer: encodePointer(piece.jsonPath),
             json: resolver.file,
@@ -141,6 +143,7 @@ function openSource(files: Files, resolver: CheckedResolver, piece: SourcePiece)
 
     const { path } = piece;
     const pointer = fragmentPointer(piece.fragment);
+    const unread: LoadedSource = { kind: "file", file: path, ...pointer };
     const refText = piece.ref.value;
     const jsonPath = [...piece.jsonPath, "$ref"];
     const report = (problem: Parameters<typeof resolverProblem>[1]) =>
@@ -150,25 +153,25 @@ function openSource(files: Files, resolver: CheckedResolver, piece: SourcePiece)
     if (isResolver(path, root)) {
         openFile(files, path, "resolver");
         report({ rule: "resolver-as-source", name: path, jsonPath });
-        return { file: path, ...pointer };
+        return unread;
     }
 
     const json = openFile(files, path, "tokens", {
         file: resolver.file.path,
         span: toSpan(resolver.file, piece.ref),
     });
-    if (!json) return { file: path, ...pointer };
+    if (!json) return unread;
 
     const followed = resolvePointer(json.root, piece.fragment);
     if (!followed.ok) {
         report({ rule: "invalid-pointer", name: refText, jsonPath });
-        return { file: path, ...pointer };
+        return unread;
     }
     if (followed.node.type !== "object") {
         report({ rule: "wrong-type", name: refText, jsonPath, expected: "object" });
-        return { file: path, ...pointer };
+        return unread;
     }
-    return { file: path, ...pointer, json, tree: followed.node, ...overridden };
+    return { ...unread, json, tree: followed.node, ...overridden };
 }
 
 interface Expander {

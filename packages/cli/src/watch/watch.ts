@@ -18,6 +18,7 @@ import {
     rescan,
 } from "../build.js";
 import { type ConfigFlags, loadConfig } from "../config.js";
+import { ErrorMessages } from "../constants/error-messages.js";
 import { errorsOnly, printLabelledProblems, getProblemContext } from "../problems.js";
 import { type WatchChange, type WatchTargets, startWatcher } from "./watcher.js";
 
@@ -46,6 +47,10 @@ export async function watch(flags: WatchFlags, initialConfig: LoadedConfig): Pro
         const shown = flags.silent ? errorsOnly(problems) : problems;
         const failed = printLabelledProblems(shown, getProblemContext(built));
         if (failed) return false;
+        if (files.length === 0) {
+            if (!flags.silent) console.log(labelled(ErrorMessages.NO_CSS_TO_WRITE()));
+            return false;
+        }
         await writeCSSFiles(files);
         return true;
     };
