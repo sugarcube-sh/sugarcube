@@ -5,11 +5,7 @@
 
 sugarcube 0.2 is a rebuild. Both the CLI and the Vite plugin move onto a new engine: `@sugarcube-sh/dtcg`.
 
-Most projects upgrade without changing anything.
-
-However, `@sugarcube-sh/dtcg` fixes a number of bugs the old engine had. It also conforms 100% to the DTCG spec. As a result, some mistakes that previous versions of sugarcube overlooked will now show up rightly as errors.
-
-That means the first thing to do when moving on to 0.2 is check your tokens. A process the section below will now take you through.
+Most projects upgrade without changing anything. The new engine is stricter about the DTCG spec, though, so a few mistakes older versions let through are now errors. Start by checking your tokens: the steps below take you through it.
 
 ## ✅ Upgrading
 
@@ -33,11 +29,11 @@ Both `@sugarcube-sh/cli` and `@sugarcube-sh/vite` now require Node 22.14 or late
 
 4. Build, and compare the CSS with your copy. The rest of these notes explain each kind of difference you might see.
 
-## ⚠️ What might need a change from you
+## 🔧 What might need a change from you
 
 ### Mistakes that used to slip through are now errors
 
-The last version of sugarcube caught most but not all mistakes. Now each one is an error: the CLI writes no CSS, and `vite build` fails. (While you're working in Vite's dev server, your last good CSS stays on the page.)
+The last version of sugarcube caught most but not all mistakes. Now each one is an error: the CLI writes no CSS, and `vite build` fails. (Your last good CSS stays on the page.)
 
 Every error says what's wrong and where:
 
@@ -52,7 +48,7 @@ These are the ones you're most likely to see after upgrading.
 
 #### A typography token without all five parts
 
-The spec says a typography token has a `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`. sugarcube used to write whichever parts you'd given as separate variables. Now a token with parts missing is an error because without all five it isn't a typography token (according to the spec), and other tools reading the same file would reject it.
+The spec says a typography token has a `fontFamily`, `fontSize`, `fontWeight`, `letterSpacing` and `lineHeight`. Sugarcube used to write whichever parts you'd given as separate variables. Now a token with parts missing is an error because without all five it isn't a typography token (according to the spec), and other tools reading the same file would reject it.
 
 #### A modifier with no `default`
 
@@ -74,17 +70,17 @@ You don't need one if your config lists `variables.permutations`, because those 
 
 #### A token file listed straight in `resolutionOrder`
 
-The spec only allows sets and modifiers in `resolutionOrder`. sugarcube used to skip a token file listed there, so its tokens were missing from your CSS. Now it's an error. Put the file in a set's `sources` instead, and its tokens reach your CSS for the first time.
+The spec only allows sets and modifiers in `resolutionOrder`. Sugarcube used to skip a token file listed there, so its tokens were missing from your CSS. Now it's an error. Put the file in a set's `sources` instead.
 
 #### A colour's `hex` that isn't six digits
 
-The spec says a colour's `hex` is a six-digit fallback. sugarcube used to ignore the `hex` completely, so a short one didn't matter. Now it's checked, so write `"#fff"` as `"#ffffff"`. Transparency goes in `alpha`, so `"#0000000D"` becomes `"#000000"` with an `alpha` of `0.05`.
+The spec says a colour's `hex` is a six-digit fallback. Sugarcube used to ignore the `hex` completely, so a short one didn't matter. Now it's checked, so write `"#fff"` as `"#ffffff"`. Transparency goes in `alpha`, so `"#0000000D"` becomes `"#000000"` with an `alpha` of `0.05`.
 
 #### Two tokens that make the same CSS variable
 
-`color.brand-primary` and `color.brand.primary` both become `--color-brand-primary`. sugarcube used to write both, so the second quietly replaced the first. Now it's an error. Rename one of them.
+`color.brand-primary` and `color.brand.primary` both become `--color-brand-primary`. sugarcube used to write both, so the second replaced the first. Now it's an error. Rename one of them.
 
-Some values used to finish the build but write CSS that didn't work, and they now stop it too. For example, a reference where only a plain value is allowed, an empty font list, or a reference to a token of the wrong type. There are also some rarer forms the spec doesn't allow, such as a name starting with `$`, `$extends` without braces, or a key the spec doesn't define (put your own data in `$extensions`). The error tells you what to write for each one.
+Some values used to finish the build but write CSS that didn't work. They now error, too. For example, a reference where only a plain value is allowed, an empty font list, or a reference to a token of the wrong type. There are also some rarer forms the spec doesn't allow, such as a name starting with `$`, `$extends` without braces, or a key the spec doesn't define (put your own data in `$extensions`). The error tells you what to write for each one.
 
 ### Gradient variables only contain their stops
 
@@ -114,9 +110,9 @@ Wrap each place you use it:
 
 In each case, sugarcube warns you, so you'll know which entry in your config makes nothing.
 
-### Theme blocks are longer
+### Theme blocks might be longer
 
-A theme block used to list only the variables the theme changes, unless you turned on `propagateDependents`. Now that's the default, under a new name, `redeclareDependents`: each theme block also lists the variables that refer to the ones it changes. For example, if `color.text` refers to `color.neutral.900`, and dark mode changes `color.neutral.900`:
+A theme block used to list only the variables the theme changes, unless you turned on `propagateDependents`. Now `propagateDependents`'s behaviour is the default, under a new name, `redeclareDependents`. Cach theme block also lists the variables that refer to the ones it changes. For example, if `color.text` refers to `color.neutral.900`, and dark mode changes `color.neutral.900`:
 
 ```css
 /* Before */
@@ -131,7 +127,7 @@ A theme block used to list only the variables the theme changes, unless you turn
 }
 ```
 
-This is what makes a theme work on anything other than `<html>`, such as `<section data-mode="dark">`. A variable gets its value on the element where it's declared. Before, `--color-text` was only declared in `:root`, so it was worked out once, at `<html>`, as black, and the section inherited black. Its `--color-neutral-900` changed, but its text didn't. Declaring `--color-text` in the theme block too means it's worked out again inside the section, so the text turns white.
+This is what makes a theme work on nested elements.
 
 If you only put themes on `<html>`, the extra lines change nothing, and you can turn them off:
 
@@ -151,7 +147,7 @@ If you'd already turned on `propagateDependents`, your CSS is the same as before
 
 ### Your config is checked more closely
 
-- A setting sugarcube doesn't know is now an error, such as `` `varibles` is not a setting ``. Before, a misspelt setting was ignored, so you quietly got its default.
+- A setting sugarcube doesn't know is now an error, such as `` `varibles` is not a setting ``. Before, a misspelt setting was ignored, and you got its default maybe without knowing.
 - A `sugarcube.config.ts` that exports nothing is an error.
 - `--fluid-min` and `--fluid-max` must be numbers.
 - In TypeScript configs, `VariableNameFn` is now `VariableNameFunction`.
@@ -162,11 +158,11 @@ A colour written as an object, with `components` and a `hex`, is written to CSS 
 
 ### `validate` asks for a resolver when you give it several token files
 
-`sugarcube validate tokens/` with several token files and no resolver now asks you for one, because only a resolver says which file wins when two write the same token. Before, it read them together in path order.
+`sugarcube validate tokens/` with several token files and no resolver now asks you for a resolver because only a resolver says which file wins when two write the same token. Before, it read them together in path order.
 
 ### A resolver in a hidden folder isn't found on its own
 
-sugarcube no longer looks inside hidden folders, such as `.storybook` or `.tokens`, when it searches for your resolver. If yours is in one, name it in your config with the `resolver` key.
+Sugarcube no longer looks inside hidden folders when it searches for your resolver. You can still put it in one but you'll have to name it explicitly in your config with the `resolver` key.
 
 ### If a script reads sugarcube's output
 
@@ -190,19 +186,6 @@ base.json:5:17  error[invalid-value]
 ```
 
 A problem that only affects some of your themes says which ones, such as "in mode: dark". And a mistake in `sugarcube.config.ts` names the setting and what it should be, where previously it simply used to say "Invalid input".
-
-### Themes work fully on any element, by default
-
-Put a theme on a section or a card, not only on `<html>`, and everything inside it changes, including tokens that refer to the ones the theme sets. This used to need `propagateDependents` turned on (see "Theme blocks are longer" above):
-
-```html
-<html data-theme="light">
-  <section data-theme="dark">
-    </section>
-</html>
-```
-
-Combined and nested themes work too, such as dark mode and a brand on the same element, or a dark section inside a light page. To switch back to the default inside another theme, such as a light section on a dark page, add a block for it to your config. The [theming docs](https://sugarcube.sh/docs/theming/#theming-nested-elements) show how.
 
 ### Watch mode and Vite keep going through mistakes
 
@@ -298,7 +281,3 @@ These still work, with a warning, and will stop working in a later release:
 - `propagateDependents`. It's now called `redeclareDependents`.
 
 `prefersColorScheme: true` in a modifier's `$extensions` no longer warns. It already did nothing, so remove it, and use `variables.permutations` with an `atRule` for a `prefers-color-scheme` block instead.
-
-### For Vite plugin authors
-
-`api.getContext()` now gives you `config`, `configProblems`, `tokens` and `onReload`. Everything else it gave is gone, and so is the `extractTokenDirs` export. Its `config` is read-only, so TypeScript stops a plugin from changing the config sugarcube builds with. `DEBUG=sugarcube` times each save.
