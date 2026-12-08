@@ -156,12 +156,18 @@ async function scanMarkup(
     config: InternalConfig,
 ): Promise<MarkupScan> {
     const markupFiles = await getMarkupFiles(config.content);
-    if (markupFiles.length === 0 && safelist.length === 0) return { utilities: [], markupFiles };
-    const sources = await readMarkupSources(markupFiles);
-    const { css } = await uno.generate(sources.join("\n"), { preflights: false });
-    if (!css?.trim()) return { utilities: [], markupFiles };
+    const css =
+        markupFiles.length === 0 && safelist.length === 0
+            ? ""
+            : await generateUtilities(uno, markupFiles);
     const files = [{ path: config.utilities.path, css }];
     return { utilities: finishFiles(files, config.utilities.layer), markupFiles };
+}
+
+async function generateUtilities(uno: UnoGenerator, markupFiles: string[]): Promise<string> {
+    const sources = await readMarkupSources(markupFiles);
+    const { css } = await uno.generate(sources.join("\n"), { preflights: false });
+    return css.trim() ? css : "";
 }
 
 function finishFiles(files: CSSFileOutput, layer: string | undefined): CSSFileOutput {

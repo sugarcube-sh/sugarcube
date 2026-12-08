@@ -120,6 +120,25 @@ describe("generate --watch", () => {
     });
 
     it(
+        "empties the utilities, with a tick, when markup no longer uses a class",
+        { timeout: TEST_TIMEOUT },
+        async () => {
+            await tokens({ color: { ink: color("#111111") } });
+            await writeFile(join(dir, "src/index.html"), `<p class="text-ink">hi</p>`);
+            const { output, until } = await ready();
+            expect(text(utilities())).toContain("text-ink");
+            const ticks = () => output().split("✓ Generated").length;
+            const ticked = ticks();
+
+            await writeFile(join(dir, "src/index.html"), `<p>hi</p>`);
+
+            await until(() => !text(utilities()).includes("text-ink"), "the class gone");
+            await until(() => ticks() > ticked, "the tick");
+            expect(output()).not.toContain("No CSS to write");
+        },
+    );
+
+    it(
         "keeps the last CSS when a saved file is broken, lists the problem, and writes again once fixed",
         { timeout: TEST_TIMEOUT },
         async () => {
