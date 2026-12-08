@@ -2,6 +2,7 @@ import {
     type CSSFileOutput,
     ConfigError,
     formatGenerated,
+    labelled,
     type LoadedConfig,
     type AnyDiagnostic,
     toConfigDiagnostics,
@@ -19,7 +20,6 @@ import {
 import { type ConfigFlags, loadConfig } from "../config.js";
 import { ErrorMessages } from "../constants/error-messages.js";
 import { printProblems, getProblemContext } from "../problems.js";
-import { errorPrefix, prefix, warnPrefix } from "./log.js";
 import { type WatchChange, type WatchTargets, startWatcher } from "./watcher.js";
 
 export interface WatchFlags extends ConfigFlags {
@@ -38,7 +38,7 @@ export async function watch(flags: WatchFlags, initialConfig: LoadedConfig): Pro
 
     const onError = (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
-        console.error(`${errorPrefix} ${message}`);
+        console.error(labelled(message, "error"));
     };
     const live = createLiveTokens(() => getTokensOnDisk(loaded.config), { onError });
 
@@ -95,15 +95,15 @@ export async function watch(flags: WatchFlags, initialConfig: LoadedConfig): Pro
         },
         onError,
         onWarning: (message) => {
-            console.log(`${warnPrefix} ${message}`);
+            console.log(labelled(message, "warning"));
         },
     });
 
-    console.log(`${prefix} Watching for changes`);
+    console.log(labelled("Watching for changes"));
 
     process.on("SIGINT", async () => {
         await watcher.close();
-        console.log(`${prefix} Watch mode stopped.`);
+        console.log(labelled("Watch mode stopped."));
         process.exit(0);
     });
 

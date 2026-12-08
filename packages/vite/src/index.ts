@@ -13,6 +13,7 @@ import {
     loadInternalConfig,
     formatGenerated,
     formatProblemBlocks,
+    labelled,
     getTokensOnDisk,
 } from "@sugarcube-sh/core";
 import type { DesignTokens } from "@sugarcube-sh/dtcg";
@@ -217,14 +218,14 @@ class PluginState {
 
     #reportProblems(): void {
         for (const { severity, text } of this.#formatBlocks(this.#getProblems())) {
-            if (severity === "error") this.#logger?.error(text);
-            else this.#logger?.warn(text);
+            if (severity === "error") this.#logger?.error(labelled(text, severity));
+            else this.#logger?.warn(labelled(text, severity));
         }
     }
 
     #logUnexpectedError(error: unknown): void {
         this.#logger?.error(
-            `[sugarcube] ${error instanceof Error ? error.message : String(error)}`,
+            labelled(error instanceof Error ? error.message : String(error), "error"),
         );
     }
 
@@ -393,7 +394,7 @@ function formatTiming({ file, ms }: ReadEvent, { css, unocss, total }: StepTimes
         `total ${Math.round(total)}ms`,
         ...(file === undefined ? [] : [`(${file})`]),
     ];
-    return `[sugarcube] ${parts.join("  ")}`;
+    return labelled(parts.join("  "));
 }
 
 export { defineConfig, kebabCase } from "@sugarcube-sh/core";

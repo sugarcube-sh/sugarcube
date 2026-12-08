@@ -218,9 +218,9 @@ describe("sugarcube's Vite plugin", () => {
 
         expect(await css("text-ink")).toContain("--color-ink: #111111");
         expect(await css("text-text")).not.toContain(".text-text");
-        const problem = logged.find((each) => each.startsWith("tokens/base.json:9:17"));
+        const problem = logged.find((each) => each.startsWith("[sugarcube] tokens/base.json:9:17"));
         expect(problem?.split("\n").slice(0, 2)).toStrictEqual([
-            "tokens/base.json:9:17  error[missing-reference]",
+            "[sugarcube] tokens/base.json:9:17  error[missing-reference]",
             "  `color.inc` does not exist",
         ]);
         expect(problem).toContain("did you mean `color.ink`?");
@@ -309,7 +309,7 @@ describe("sugarcube's Vite plugin", () => {
         await rm(join(folder, "sugarcube.config.ts"));
         await until(() => context.configProblems.length > 0, "the config's problem");
         expect(logged.join("\n")).toMatch(
-            /^sugarcube\.config\.ts {2}error\[invalid-config\]\n {2}.*deleted/m,
+            /^\[sugarcube\] sugarcube\.config\.ts {2}error\[invalid-config\]\n {2}.*deleted/m,
         );
         expect(await css("text-ink")).toContain("--color-ink: #111111");
 
@@ -328,7 +328,9 @@ describe("sugarcube's Vite plugin", () => {
         await save("sugarcube.config.ts", "export default { variables: ;");
         await until(() => configProblems().length > 0, "the config's problem");
 
-        expect(logged.join("\n")).toMatch(/^sugarcube\.config\.ts {2}error\[invalid-config\]/m);
+        expect(logged.join("\n")).toMatch(
+            /^\[sugarcube\] sugarcube\.config\.ts {2}error\[invalid-config\]/m,
+        );
         expect(context.configProblems.length).toBeGreaterThan(0);
         expect(context.configProblems.every(({ kind }) => kind === "invalid-config")).toBe(true);
 
