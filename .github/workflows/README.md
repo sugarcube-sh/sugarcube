@@ -6,9 +6,9 @@ This directory contains GitHub Actions workflows for continuous integration and 
 
 The workflows are configured to use:
 
-- Node.js: v20
-- pnpm: v10.8.0
-- Ubuntu: 22.04 LTS
+- Node.js: 24 (tests also run on 22.14 and 26)
+- pnpm: the version in the root `package.json`'s `packageManager`
+- Ubuntu: `ubuntu-latest`
 
 ## Workflows
 
@@ -21,9 +21,10 @@ Runs continuous integration checks for all packages.
     - On pull requests to `main`
 - **Actions**:
     - Installs dependencies
-    - Builds packages
+    - Builds packages and the website
     - Runs type checking
-    - Runs tests
+    - Runs linting
+    - Runs tests on Node 22.14, 24 and 26
 
 ### `preview.yml`
 
@@ -36,11 +37,7 @@ Publishes preview versions of packages in the sugarcube-sh/sugarcube repository.
     - Only runs for sugarcube-sh/sugarcube repository
 - **Actions**:
     - Builds packages
-    - Publishes preview versions of:
-        - `@sugarcube-sh/core`
-        - `@sugarcube-sh/cli`
-        - `@sugarcube-sh/postcss`
-        - `@sugarcube-sh/vite`
+    - Publishes a preview of each published package to [pkg.pr.new](https://pkg.pr.new)
 
 ## Publishing a New Version
 

@@ -12,6 +12,8 @@ pnpm dev:www
 
 ## Deployment
 
+From the monorepo root:
+
 ```bash
-pnpm deploy
+pnpm deploy:www
 ```

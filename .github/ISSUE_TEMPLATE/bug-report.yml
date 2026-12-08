@@ -23,14 +23,14 @@ body:
       label: Affected area
       description: Which part of sugarcube is affected by this bug?
       options:
-        - label: CLI
-        - label: Core library
-        - label: Build tool integration (Vite plugin)
-        - label: Component registry
-        - label: CUBE CSS
-        - label: Design token validation and processing
-        - label: Documentation website
-        - label: Other
+        - CLI (@sugarcube-sh/cli)
+        - Vite plugin (@sugarcube-sh/vite)
+        - dtcg (@sugarcube-sh/dtcg)
+        - Reading tokens or the CSS sugarcube writes
+        - Components
+        - CUBE CSS
+        - Documentation website
+        - Other
     validations:
       required: true
 
@@ -54,23 +54,28 @@ body:
     validations:
       required: false
 
-  - type: input
+  - type: textarea
     id: config-file
     attributes:
       label: Configuration file (if applicable)
       description: Relevant parts of your sugarcube.config.{js|ts} or other config files
+      render: ts
     validations:
       required: false
 
-  - type: input
+  - type: textarea
     id: token-files
     attributes:
       label: Design token files (if applicable)
-      description: Relevant parts of your design token files that might be causing the issue
+      description: Relevant parts of your token files or resolver that might be causing the issue
+      render: json
       placeholder: |
         {
           "color": {
-            "primary": { "value": "#007acc" }
+            "primary": {
+              "$type": "color",
+              "$value": { "colorSpace": "srgb", "components": [0, 0.48, 0.8] }
+            }
           }
         }
     validations:
@@ -103,9 +108,10 @@ body:
       render: bash
       placeholder: |
         OS: macOS 14.0
-        Node: v20.19.0
-        Package Manager: pnpm 8.6.0
-        Framework: Astro 4.0
+        Node: v22.14.0
+        Package Manager: pnpm 11.5.1
+        sugarcube: @sugarcube-sh/cli 0.x.x
+        Framework: Astro 6.0
     validations:
       required: true
 
