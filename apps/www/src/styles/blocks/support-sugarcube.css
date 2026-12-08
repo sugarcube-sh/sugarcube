@@ -1,0 +1,85 @@
+.support-sugarcube {
+    --flow-space: var(--space-2xl);
+
+    max-width: 70ch;
+    padding: var(--space-md);
+    background-color: var(--color-accent-fill-normal);
+    border: var(--border-width-thin) var(--border-style) var(--color-accent-border-normal);
+    border-radius: var(--panel-radius);
+}
+
+.support-sugarcube > * {
+    --flow-space: var(--space-xs);
+}
+
+.support-sugarcube .support-sugarcube-title {
+    font-size: var(--text-base);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: var(--tracking-tight);
+}
+
+.support-sugarcube p {
+    line-height: var(--leading-relaxed);
+}
+
+.support-sugarcube .support-sugarcube-link {
+    display: inline-block;
+    padding-block: 0.125em;
+    padding-inline: 0.55em 0.45em;
+    margin-inline: 0.1em;
+    font-size: 0.875em;
+    color: var(--color-accent-on-normal);
+    font-weight: var(--font-weight-medium);
+    text-decoration: none;
+    white-space: nowrap;
+    background-color: var(--color-surface-raised);
+    border: var(--border-width-thin) var(--border-style) var(--color-accent-border-normal);
+    border-radius: var(--radius-full);
+    will-change: scale;
+    transition-property: background-color, border-color, box-shadow, scale;
+    transition-timing-function: var(--ease-out);
+    transition-duration: var(--transition-normal);
+}
+
+.support-sugarcube .support-sugarcube-link:hover {
+    background-color: color-mix(
+        in oklab,
+        var(--color-surface-raised),
+        var(--color-accent-fill-loud) 8%
+    );
+    border-color: color-mix(
+        in oklab,
+        var(--color-accent-border-normal),
+        var(--color-accent-fill-loud) 35%
+    );
+}
+
+.support-sugarcube .support-sugarcube-link:active {
+    scale: 0.97;
+}
+
+.support-sugarcube .support-sugarcube-link:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent-fill-loud) 25%, transparent);
+}
+
+.support-sugarcube-icon svg,
+.support-sugarcube-arrow {
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+}
+
+.support-sugarcube-icon svg {
+    margin-inline-end: 0.35em;
+}
+
+.support-sugarcube-arrow {
+    margin-inline-start: 0.15em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .support-sugarcube .support-sugarcube-link:active {
+        scale: none;
+    }
+}

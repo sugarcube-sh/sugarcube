@@ -1,5 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
+import SupportSugarcube from "@/src/components/SupportSugarcube.astro";
 import BlogLayout from "@/src/layouts/BlogLayout.astro";
 import { formatDate } from "@/src/lib/date";
 import { siteConfig } from "@/src/site.config";
@@ -39,5 +40,6 @@ const { Content } = await render(post);
             By <a href="https://marktomlinson.dev" rel="author">{siteConfig.author}</a>
         </p>
         <Content />
+        <SupportSugarcube />
     </article>
 </BlogLayout>

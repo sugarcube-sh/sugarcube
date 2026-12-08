@@ -1,0 +1,75 @@
+---
+title: "Incipit Sugarcube 0.2"
+description: "Sugarcube 0.2 introduces a completely rebuilt core powered by dtcg. Here's what's improved and what to know when upgrading."
+draft: true
+publishDate: "2026-12-09"
+---
+
+Sugarcube 0.2 is out today 🎉. It's a big one — (whispers, a rebuild of the core) — and so a few words are in order.
+
+Both the CLI and the Vite plugin now run on `@sugarcube-sh/dtcg`. For you, that means clearer error messages that point to the exact file and line, faster builds, and more thorough checks on your tokens.
+
+I've [written about `dtcg` at length in its own post](/blog/introducing-dtcg). This post is instead about what the change means if you already use sugarcube.
+
+For most projects, upgrading should be just a matter of updating the packages. Most of the changes in behaviour concern fairly obscure aspects of the DTCG specifications and are unlikely to affect you.
+
+Because sugarcube — via dtcg — now checks your tokens more thoroughly, it may catch a mistake that was already there. As a result, it's worth setting aside a few minutes to check things when you update.
+
+## Before you upgrade
+
+### Node and Vite versions
+
+Sugarcube now requires Node 22.14 or later (up from 20.19). If you use the Vite plugin, it also needs Vite 7 or 8 (6 is no longer supported).
+
+### Token validation
+
+Some problems that used to pass through are now reported as errors.
+
+If your build stops after upgrading, it has most likely found a mistake that was already there. The error will tell you where it is and, in many cases, how to fix it.
+
+### CSS output
+
+Your CSS output might look slightly different (e.g. four decimal places on your fluid tokens rather than two). Most of these differences are the result of improvements and bug fixes. The [release notes](https://github.com/sugarcube-sh/sugarcube/releases) explain each one, and what to do about it, if anything.
+
+## How to upgrade
+
+1. Save a copy of the CSS sugarcube writes now, so you can compare it afterwards.
+    
+2. Update `@sugarcube-sh/cli`, `@sugarcube-sh/vite`, or both, to the latest version.
+    
+3. Run `npx sugarcube validate`. It checks your tokens and lists the problems it finds.
+    
+4. Fix anything it finds, build, and compare the new CSS with your copy.
+    
+If something that worked before doesn't work now, and the release notes don't explain why, please [open an issue](https://github.com/sugarcube-sh/sugarcube/issues) or tag me on Bluesky ([@marktomlinson.dev](https://bsky.app/profile/marktomlinson.dev) or [@sugarcube.sh](https://bsky.app/profile/sugarcube.sh)). I'm committed to helping!
+
+## What's better
+
+Pretty much everything.
+
+Better error messages, including file and line locations:
+
+```
+base.json:5:17  error[invalid-value]
+  a dimension can't be a string
+  5 |       "$value": "16px"
+    |                 ^^^^^^ write `{ "value": 16, "unit": "px" }`
+```
+
+Performance. Sugarcube, by my comparative benchmarks, was already fast. With the opportunity to build on a more settled DTCG spec (the spec was shifting a lot when I wrote the old core), I was able to improve further on that, while simultaneously creating richer data structures.
+
+There's a lot more besides. The [release notes](https://github.com/sugarcube-sh/sugarcube/releases) list everything.
+
+## Why rebuild it?
+
+Not for the fun of it, let me tell you.
+
+The serious answer is that the old engine was built to do one thing: turn tokens into CSS. To do that job, it didn't need to know much about your tokens. It didn't keep track of much data.
+
+That is and was fine for generating CSS. However, as I began to implement new features and try to build new tools on top of it, I realised I needed better data structures and pipelines.
+
+What I wanted was a foundation on which I could continue to build out the sugarcube ecosystem for years to come. Eventually, I decided that the best way to get there was to redesign the core.
+
+## Thank you
+
+A big thank you to [Leanne Renard](https://bsky.app/profile/leannerenard.co.uk) of [Set Studio](https://set.studio) for helping to test the release.

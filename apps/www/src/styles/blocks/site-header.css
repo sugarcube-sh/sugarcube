@@ -3,15 +3,28 @@
     top: 0;
     left: 0;
     z-index: var(--z-raised);
-    background-color: transparent;
     height: 4rem;
     display: flex;
     align-items: center;
     padding-block: 0;
     padding-inline: var(--space-lg);
-    background-color: transparent;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+}
+
+.site-header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    height: 200%;
+    pointer-events: none;
+    background: linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--color-surface-default) 70%, transparent),
+        transparent 50%
+    );
+    backdrop-filter: blur(16px) saturate(1.5);
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    mask-image: linear-gradient(to bottom, black 0% 50%, transparent 50% 100%);
 }
 
 @media (max-width: 50rem) {
