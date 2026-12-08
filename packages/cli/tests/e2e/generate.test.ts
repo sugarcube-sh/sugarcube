@@ -311,4 +311,23 @@ describe("generate command", () => {
             expect(name).toMatch(/^--ds-/);
         }
     });
+
+    it("with --silent, prints no warnings", { timeout: TEST_TIMEOUT }, async () => {
+        const resolver = await tokensWith({
+            color: { "$type": "color", "ink ": { $value: "#000000" } },
+        });
+        const run = (flags: string) =>
+            cli(`generate --resolver ${resolver}${flags}`, {
+                cwd: testDir,
+                timeout: TEST_TIMEOUT,
+                reject: false,
+                env: PLAIN_OUTPUT,
+            });
+
+        expect((await run("")).stdout).toContain("warning");
+
+        const silent = await run(" --silent");
+        expect(silent.stdout).not.toContain("warning");
+        expect(silent.exitCode).toBe(0);
+    });
 });
