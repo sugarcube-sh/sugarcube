@@ -1,6 +1,6 @@
 {
   "name": "@sugarcube-sh/dtcg-vite",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Read DTCG design tokens in Vite, and read them again when a token file is saved",
   "keywords": [

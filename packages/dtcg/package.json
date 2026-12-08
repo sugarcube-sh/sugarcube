@@ -1,6 +1,6 @@
 {
   "name": "@sugarcube-sh/dtcg",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Read DTCG design tokens and resolver documents. Use it to build your own token-related tools.",
   "keywords": [
     "design-system",
