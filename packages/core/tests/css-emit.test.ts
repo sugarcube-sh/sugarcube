@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fillDefaults } from "../src/node/config/normalize.js";
 import { declare } from "../src/shared/css/declare.js";
 import { emitCSS } from "../src/shared/css/emit.js";
+import { generateCSS } from "../src/shared/css-from.js";
 import type { InternalConfig } from "../src/types/config.js";
 import type { AnyDiagnostic } from "../src/types/diagnostics.js";
 import { createReadOptions } from "../src/shared/read-options.js";
@@ -1950,5 +1951,86 @@ describe("emitCSS", () => {
                 ["invalid-value", "text", "a dimension can't be a string"],
             ]);
         });
+    });
+});
+
+describe("when the tokens come out empty", () => {
+    const config = fillDefaults({ variables: { path: "variables.css" } });
+    const black = { $type: "color", $value: { colorSpace: "srgb", components: [0, 0, 0] } };
+    const resolverWith = (source: unknown) =>
+        JSON.stringify({
+            version: "2025.10",
+            sets: { base: { sources: [source] } },
+            resolutionOrder: [{ $ref: "#/sets/base" }],
+        });
+    const read = (files: Record<string, string>, entryFile: string) =>
+        built(readFromMemory({ files, entryFile }, createReadOptions(config)), config);
+
+    it("is an error when the resolver has no tokens, such as when its file is empty", () => {
+        const { files, diagnostics } = read(
+            {
+                "tokens.resolver.json": resolverWith({ $ref: "./base.json" }),
+                "base.json": "{}",
+            },
+            "tokens.resolver.json",
+        );
+
+        const empty = diagnostics.find(({ kind }) => kind === "no-tokens");
+        expect(empty).toMatchObject({
+            severity: "error",
+            message: "the resolver has no tokens",
+            span: { file: "tokens.resolver.json", start: { line: 1, column: 1 } },
+        });
+        expect(files).toStrictEqual([]);
+    });
+
+    it("says nothing about utility classes, since the missing tokens are why", () => {
+        const withUtilities = fillDefaults({
+            variables: { path: "variables.css" },
+            utilities: { classes: { padding: { source: "space.*", prefix: "p" } } },
+        });
+        const files = {
+            "tokens.resolver.json": resolverWith({ $ref: "./base.json" }),
+            "base.json": "{}",
+        };
+        const tokens = readFromMemory(
+            { files, entryFile: "tokens.resolver.json" },
+            createReadOptions(withUtilities),
+        );
+
+        const { diagnostics } = generateCSS(tokens, withUtilities);
+
+        expect(diagnostics.map(({ kind }) => kind)).toStrictEqual(["no-tokens"]);
+    });
+
+    it("isn't reported for a token file read on its own, since the spec lets it be empty", () => {
+        const { diagnostics } = read({ "tokens.json": "{}" }, "tokens.json");
+
+        expect(diagnostics).toStrictEqual([]);
+    });
+
+    it("isn't reported when the resolver has tokens", () => {
+        const { diagnostics } = read(
+            {
+                "tokens.resolver.json": resolverWith({ $ref: "./base.json" }),
+                "base.json": JSON.stringify({ ink: black }),
+            },
+            "tokens.resolver.json",
+        );
+
+        expect(diagnostics.map(({ kind }) => kind)).not.toContain("no-tokens");
+    });
+
+    it("isn't reported when the read already has errors, since they are why", () => {
+        const { diagnostics } = read(
+            {
+                "tokens.resolver.json": resolverWith({ $ref: "./base.json" }),
+                "base.json": '{ "ink": ',
+            },
+            "tokens.resolver.json",
+        );
+
+        expect(diagnostics.some(({ severity }) => severity === "error")).toBe(true);
+        expect(diagnostics.map(({ kind }) => kind)).not.toContain("no-tokens");
     });
 });

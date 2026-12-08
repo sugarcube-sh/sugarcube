@@ -6,7 +6,7 @@ import { ErrorMessages } from "../constants/error-messages.js";
 import { handleError } from "../handle-error.js";
 import { intro, label, outro } from "../prompts/common.js";
 import { log } from "../prompts/log.js";
-import { printProblems, getProblemContext } from "../problems.js";
+import { errorsOnly, printProblems, getProblemContext } from "../problems.js";
 import { build, getOutputFiles } from "../build.js";
 import { outputPaths } from "../watch/log.js";
 import { type WatchFlags, watch } from "../watch/watch.js";
@@ -37,8 +37,8 @@ async function runOneTimeGeneration(loaded: LoadedConfig, options: GenerateFlags
         variablesOnly: options.variablesOnly,
         utilitiesOnly: options.utilitiesOnly,
     });
-    const failed = printProblems(built.diagnostics, getProblemContext(built), {
-        onlyErrors: options.silent,
+    const shown = options.silent ? errorsOnly(built.diagnostics) : built.diagnostics;
+    const failed = printProblems(shown, getProblemContext(built), {
         failureText: ErrorMessages.NO_CSS_WRITTEN(),
     });
     if (failed) {

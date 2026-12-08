@@ -70,9 +70,9 @@ describe("generate --watch", () => {
         );
     }
 
-    function watch(): Watching {
+    function watch(flags: string[] = []): Watching {
         let output = "";
-        child = spawn("node", [CLI_PATH, "generate", "--watch"], {
+        child = spawn("node", [CLI_PATH, "generate", "--watch", ...flags], {
             cwd: dir,
             env: { ...process.env, ...PLAIN_OUTPUT },
         });
@@ -94,8 +94,8 @@ describe("generate --watch", () => {
         return { output: () => output, until };
     }
 
-    async function ready(): Promise<Watching> {
-        const watching = watch();
+    async function ready(flags: string[] = []): Promise<Watching> {
+        const watching = watch(flags);
         await watching.until(() => watching.output().includes("Watching"), "the watcher");
         return watching;
     }
@@ -120,6 +120,25 @@ describe("generate --watch", () => {
     });
 
     it(
+        "empties the utilities, with a tick, when markup no longer uses a class",
+        { timeout: TEST_TIMEOUT },
+        async () => {
+            await tokens({ color: { ink: color("#111111") } });
+            await writeFile(join(dir, "src/index.html"), `<p class="text-ink">hi</p>`);
+            const { output, until } = await ready();
+            expect(text(utilities())).toContain("text-ink");
+            const ticks = () => output().split("✓ Generated").length;
+            const ticked = ticks();
+
+            await writeFile(join(dir, "src/index.html"), `<p>hi</p>`);
+
+            await until(() => !text(utilities()).includes("text-ink"), "the class gone");
+            await until(() => ticks() > ticked, "the tick");
+            expect(output()).not.toContain("No CSS to write");
+        },
+    );
+
+    it(
         "keeps the last CSS when a saved file is broken, lists the problem, and writes again once fixed",
         { timeout: TEST_TIMEOUT },
         async () => {
@@ -127,16 +146,53 @@ describe("generate --watch", () => {
             const before = text(variables());
 
             await tokens({ color: { ink: color("#111111"), text: { $value: "{color.inc}" } } });
-            await until(() => output().includes("No CSS was written."), "the problem");
+            await until(() => output().includes("error[missing-reference]"), "the problem");
 
             expect(output()).toContain(
-                "tokens/base.json:8:17  error[missing-reference]\n  `color.inc` does not exist\n",
+                "[sugarcube] tokens/base.json:8:17  error[missing-reference]\n  `color.inc` does not exist\n",
             );
+            expect(output()).not.toContain("1 error.");
+            expect(output()).not.toContain("No CSS was written.");
             expect(output()).toContain("did you mean `color.ink`?");
             expect(text(variables())).toBe(before);
 
             await tokens({ color: { ink: color("#333333") } });
             await until(() => text(variables()).includes("#333333"), "the fixed CSS");
+        },
+    );
+
+    it(
+        "keeps the last CSS, with no tick, when a save leaves the resolver with no tokens",
+        { timeout: TEST_TIMEOUT },
+        async () => {
+            const { output, until } = await ready();
+            const before = text(variables());
+            const ticks = () => output().split("✓ Generated").length;
+            const ticked = ticks();
+
+            await tokens({});
+            await until(() => output().includes("error[no-tokens]"), "the problem");
+
+            expect(output()).toContain(
+                "[sugarcube] tokens/tokens.resolver.json:1:1  error[no-tokens]\n  the resolver has no tokens",
+            );
+            expect(text(variables())).toBe(before);
+            expect(ticks()).toBe(ticked);
+        },
+    );
+
+    it(
+        "says there's no CSS to write, with no tick, when there is none",
+        { timeout: TEST_TIMEOUT },
+        async () => {
+            await writeFile(
+                join(dir, "sugarcube.config.ts"),
+                `export default { resolver: "tokens/tokens.resolver.json" };\n`,
+            );
+            const { output } = await ready(["--utilities-only"]);
+
+            expect(output()).toContain("[sugarcube] No CSS to write.");
+            expect(output()).not.toContain("✓ Generated");
         },
     );
 
@@ -147,7 +203,8 @@ describe("generate --watch", () => {
             await writeFile(join(dir, "tokens/base.json"), `{ "color": { "ink": `);
             const { output, until } = await ready();
 
-            expect(output()).toContain("No CSS was written.");
+            expect(output()).toMatch(/^\[sugarcube\] tokens\/base\.json:\d+:\d+ {2}error\[/m);
+            expect(output()).not.toContain("No CSS was written.");
             expect(existsSync(variables())).toBe(false);
 
             await tokens({ color: { ink: color("#444444") } });
@@ -173,7 +230,7 @@ describe("generate --watch", () => {
             const { output, until } = await ready();
 
             await resolver(["base.json", "more.json"]);
-            await until(() => output().includes("No CSS was written."), "the missing file");
+            await until(() => /^\[sugarcube\] .* {2}error\[/m.test(output()), "the missing file");
 
             await tokens({ color: { paper: color("#888888") } }, "more.json");
             await until(() => text(variables()).includes("#888888"), "the new file read");
@@ -213,7 +270,7 @@ describe("generate --watch", () => {
             await rm(join(dir, "sugarcube.config.ts"));
             await until(() => output().includes("invalid-config"), "the config's problem");
             expect(output()).toMatch(
-                /^sugarcube\.config\.ts {2}error\[invalid-config\]\n {2}.*deleted/m,
+                /^\[sugarcube\] sugarcube\.config\.ts {2}error\[invalid-config\]\n {2}.*deleted/m,
             );
             expect(defaults.filter((path) => existsSync(join(dir, path)))).toEqual([]);
 
@@ -246,7 +303,9 @@ describe("generate --watch", () => {
 
             await writeFile(join(dir, "sugarcube.config.ts"), "export default { variables: ;");
             await until(() => listed() > 0, "the config's problem");
-            expect(output()).toMatch(/^sugarcube\.config\.ts {2}error\[invalid-config\]/m);
+            expect(output()).toMatch(
+                /^\[sugarcube\] sugarcube\.config\.ts {2}error\[invalid-config\]/m,
+            );
             const afterTheConfigSave = await settled();
 
             await tokens({ color: { ink: color("#777777") } });

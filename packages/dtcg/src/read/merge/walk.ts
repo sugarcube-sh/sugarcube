@@ -93,7 +93,7 @@ interface FileWalk {
     ): void;
 }
 
-type Level = "top" | "member";
+type Level = "file" | "inline" | "member";
 
 type Owner = "token" | "group";
 
@@ -117,7 +117,7 @@ export function walkSource(source: LoadedSource): WalkResult {
     const walk = createFileWalk(json);
     const overridden = new Set(source.overriddenKeys);
     const topEntries = members(tree).filter(({ key }) => !overridden.has(key));
-    const entries = correctKeys(walk, "", topEntries, "top");
+    const entries = correctKeys(walk, "", topEntries, source.kind);
 
     const root = readGroup(walk, tree, "", entries);
     walkMembers(walk, [], entries);
@@ -375,7 +375,7 @@ function findIntendedKey(
 
     const alreadyWritten = entries.some(({ key }) => key === property);
     if (alreadyWritten) return undefined;
-    if (level === "top" && property === "$value") return undefined;
+    if (level !== "member" && property === "$value") return undefined;
     return property;
 }
 
@@ -394,7 +394,7 @@ function isTokenObject(
     intendedKeys: readonly (OwnProperty | undefined)[],
     level: Level,
 ): boolean {
-    if (level === "top") return false;
+    if (level !== "member") return false;
     return entries.some((entry, index) => isTokenKey(intendedKeys[index] ?? entry.key));
 }
 
@@ -422,6 +422,12 @@ function reportKeyProblem(
         walk.report("unknown-property", { property: key, owner }, keyNode, { path });
         return;
     }
+    if (level === "inline") {
+        const suggestion = similarName(key, ["$ref"]);
+        const detail = { property: key, owner, ...(suggestion !== undefined && { suggestion }) };
+        walk.report("unknown-property", detail, keyNode, { path });
+        return;
+    }
     if (key === "$schema") return;
 
     const detail = { property: key, owner, ignored: true } as const;
@@ -429,7 +435,7 @@ function reportKeyProblem(
 }
 
 function isMisplaced(key: string, owner: Owner, level: Level): boolean {
-    if (level === "top") return isTokenKey(key);
+    if (level !== "member") return isTokenKey(key);
     return owner === "token" && key === "$extends";
 }
 

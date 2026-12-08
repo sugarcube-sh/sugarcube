@@ -7,7 +7,7 @@ import { ErrorMessages } from "../constants/error-messages.js";
 import { handleError } from "../handle-error.js";
 import { findUndeclared } from "../lint/undeclared.js";
 import { loadTokenConfigOrThrow } from "../load-config.js";
-import { printProblems, getProblemContext } from "../problems.js";
+import { errorsOnly, printProblems, getProblemContext } from "../problems.js";
 import type { VarReference } from "../scan-css.js";
 import { type ScanWarning, scanStylesheets, getScanWarning } from "../scan-stylesheets.js";
 import { printWarning } from "../prompts/box-with-badge.js";
@@ -94,8 +94,7 @@ export const lint = new Command()
             if (!options.json) intro(label("Lint"));
 
             const built = await build(await loadTokenConfigOrThrow("lint"), { markup: false });
-            const failed = printProblems(built.diagnostics, getProblemContext(built), {
-                onlyErrors: true,
+            const failed = printProblems(errorsOnly(built.diagnostics), getProblemContext(built), {
                 failureText: ErrorMessages.NOTHING_LINTED(),
                 ...(options.json && { stream: process.stderr }),
             });

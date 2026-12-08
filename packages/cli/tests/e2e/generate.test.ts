@@ -311,4 +311,45 @@ describe("generate command", () => {
             expect(name).toMatch(/^--ds-/);
         }
     });
+
+    it("with --silent, prints no warnings", { timeout: TEST_TIMEOUT }, async () => {
+        const resolver = await tokensWith({
+            color: { "$type": "color", "ink ": { $value: "#000000" } },
+        });
+        const run = (flags: string) =>
+            cli(`generate --resolver ${resolver}${flags}`, {
+                cwd: testDir,
+                timeout: TEST_TIMEOUT,
+                reject: false,
+                env: PLAIN_OUTPUT,
+            });
+
+        expect((await run("")).stdout).toContain("warning");
+
+        const silent = await run(" --silent");
+        expect(silent.stdout).not.toContain("warning");
+        expect(silent.exitCode).toBe(0);
+    });
+
+    it(
+        "with a resolver that has no tokens, says so, writes nothing and exits 1",
+        { timeout: TEST_TIMEOUT },
+        async () => {
+            const resolver = await tokensWith({});
+
+            const result = await cli(`generate --resolver ${resolver}`, {
+                cwd: testDir,
+                timeout: TEST_TIMEOUT,
+                reject: false,
+                env: PLAIN_OUTPUT,
+            });
+
+            expect(result.exitCode).toBe(1);
+            expect(result.stdout).toContain(
+                "tokens/tokens.resolver.json:1:1  error[no-tokens]\n  the resolver has no tokens",
+            );
+            expect(result.stdout).toContain("No CSS was written.");
+            expect(existsSync(join(testDir, "styles"))).toBe(false);
+        },
+    );
 });

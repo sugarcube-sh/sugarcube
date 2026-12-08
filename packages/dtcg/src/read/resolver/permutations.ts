@@ -38,7 +38,9 @@ export function fromTokenFile(path: string, json: JsonFile | undefined): LoadedP
                 sources: [
                     {
                         source: { file: path, sets: [] },
-                        pieces: [{ file: path, ...(json && { json, tree: json.root }) }],
+                        pieces: [
+                            { kind: "file", file: path, ...(json && { json, tree: json.root }) },
+                        ],
                     },
                 ],
             },

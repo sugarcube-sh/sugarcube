@@ -14,6 +14,10 @@ type DiagnosticMessage<K extends SugarcubeDiagnosticKind> = {
 };
 
 const diagnosticMessages: { [K in SugarcubeDiagnosticKind]: DiagnosticMessage<K> } = {
+    "no-tokens": {
+        severity: "error",
+        message: () => "the resolver has no tokens",
+    },
     "default-required": {
         severity: "error",
         message: ({ modifiers }) =>

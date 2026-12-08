@@ -58,4 +58,23 @@ describe("generate command: content globs", () => {
             expect(css).toContain(".text-primary");
         },
     );
+
+    it(
+        "empties the utilities once no template uses a class, so they match the templates",
+        { timeout: TEST_TIMEOUT },
+        async () => {
+            await cli(`generate`, { cwd: assetsJs, timeout: TEST_TIMEOUT });
+            await writeFile(join(testDir, "lib", "app_web", "page.heex"), `<div>hi</div>`);
+
+            const result = await cli(`generate`, {
+                cwd: assetsJs,
+                timeout: TEST_TIMEOUT,
+                reject: false,
+            });
+
+            expect(result.exitCode).toBe(0);
+            const css = await readFile(join(testDir, "assets", "css", "utilities.css"), "utf-8");
+            expect(css).not.toContain(".text-primary");
+        },
+    );
 });

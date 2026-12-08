@@ -13,7 +13,8 @@ import type { UtilityClassesConfig } from "../src/types/config.js";
 const color = (value: string) => ({ $type: "color", $value: value });
 
 const json = {
-    color: { ink: color("#111111"), paper: color("#ffffff"), brand: color("{color.missing}") },
+    $metadata: { tokenSetOrder: ["color"] },
+    color: { ink: color("#111111"), paper: color("#ffffff") },
 };
 
 function project(classes: UtilityClassesConfig) {
@@ -81,7 +82,7 @@ describe("generateCSS", () => {
             ...ruled.diagnostics,
         ]);
         expect(made.diagnostics.map(({ kind }) => kind)).toStrictEqual([
-            "missing-reference",
+            "unknown-property",
             "option-deprecated",
             "option-renamed",
             "utility-without-classes",
@@ -105,7 +106,7 @@ describe("generateCSS", () => {
         expect(made.variables).toStrictEqual([]);
         expect(made.utilities?.safelist).toStrictEqual(["text-ink"]);
         expect(made.diagnostics.map(({ kind }) => kind)).toStrictEqual([
-            "missing-reference",
+            "unknown-property",
             "option-deprecated",
             "utility-without-classes",
             "safelist-without-token",
@@ -118,7 +119,7 @@ describe("generateCSS", () => {
         expect(made.variables).toHaveLength(1);
         expect(made.utilities).toBeUndefined();
         expect(made.diagnostics.map(({ kind }) => kind)).toStrictEqual([
-            "missing-reference",
+            "unknown-property",
             "option-deprecated",
             "option-renamed",
         ]);
@@ -160,13 +161,51 @@ describe("generateCSS", () => {
         expect(made.diagnostics.map(({ kind }) => kind)).toStrictEqual(["invalid-json"]);
     });
 
+    describe("checking the utilities against the tokens", () => {
+        const config = fillDefaults({
+            variables: { path: "variables.css" },
+            utilities: { classes: { padding: { source: "space.*", prefix: "p" } } },
+        });
+        const kindsFrom = (source: unknown, tokenFile: unknown) => {
+            const resolver = {
+                version: "2025.10",
+                resolutionOrder: [
+                    { type: "set", name: "base", sources: [{ $ref: "color.json" }, source] },
+                ],
+            };
+            const tokens = readFromMemory(
+                {
+                    files: {
+                        "tokens.resolver.json": JSON.stringify(resolver),
+                        "color.json": JSON.stringify(tokenFile),
+                    },
+                },
+                createReadOptions(config),
+            );
+            return generateCSS(tokens, config).diagnostics.map(({ kind }) => kind);
+        };
+
+        it("doesn't happen when reading the tokens had any error, since it may be why tokens are missing", () => {
+            const kinds = kindsFrom({ ref: "space.json" }, { color: { ink: color("#111111") } });
+            expect(kinds).toStrictEqual(["invalid-member"]);
+        });
+
+        it("still happens when reading the tokens had only warnings", () => {
+            const kinds = kindsFrom(
+                { color: { paper: color("#ffffff") } },
+                { $metadata: {}, color: { ink: color("#111111") } },
+            );
+            expect(kinds).toStrictEqual(["unknown-property", "utility-without-classes"]);
+        });
+    });
+
     it("gives no utilities and no utility problems when the config asks for no classes", () => {
         const { tokens, config } = project({});
         const made = generateCSS(tokens, config);
         expect(made.variables).toHaveLength(1);
         expect(made.utilities).toBeUndefined();
         expect(made.diagnostics.map(({ kind }) => kind)).toStrictEqual([
-            "missing-reference",
+            "unknown-property",
             "option-deprecated",
             "option-renamed",
         ]);

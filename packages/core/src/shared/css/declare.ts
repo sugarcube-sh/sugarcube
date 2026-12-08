@@ -44,7 +44,8 @@ export interface Declarations {
  * Finds the CSS variables each permutation in the config declares.
  *
  * Both `emitCSS` and `getUtilityTokens` use the result.
- * A modifier with no default and no `permutations` in the config declares nothing.
+ * A modifier with no default and no `permutations` in the config declares nothing. Nor does a
+ * resolver with no tokens and no other error, which is a `no-tokens` error.
  *
  * @param tokens - The design tokens read with `createReadOptions`.
  * @param config - The config with its defaults.
@@ -60,6 +61,15 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
         : [];
     const options = createCSSWriterOptions(tokens, config);
     const writer = createCSSWriter(options);
+    const empty = findNoTokens(tokens);
+    if (empty) {
+        return {
+            tokens,
+            writer,
+            entries: [],
+            diagnostics: [...tokens.diagnostics, empty, ...deprecated],
+        };
+    }
     const configured = config.variables.permutations ?? [];
     const required = configured.length === 0 ? findDefaultRequired(tokens) : undefined;
     if (required) {
@@ -160,6 +170,23 @@ function findPermutation(tokens: DesignTokens, input: Input): Permutation | unde
 function toSelector(input: Input): string {
     const [changed] = Object.entries(input);
     return changed ? `[data-${changed[0]}="${changed[1]}"]` : ":root";
+}
+
+function findNoTokens(tokens: DesignTokens): AnyDiagnostic | undefined {
+    if (!tokens.resolver) return undefined;
+    if (tokens.diagnostics.some(({ severity }) => severity === "error")) return undefined;
+    if (tokens.permutations.some((permutation) => permutation.tokens.length > 0)) return undefined;
+    const start = { line: 1, column: 1 };
+    return {
+        ...createDiagnostic("no-tokens", {}),
+        span: {
+            file: tokens.files[0] ?? tokens.entryFile,
+            offset: 0,
+            length: 0,
+            start,
+            end: start,
+        },
+    };
 }
 
 function findDefaultRequired(tokens: DesignTokens): AnyDiagnostic | undefined {

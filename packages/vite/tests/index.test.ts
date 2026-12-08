@@ -218,9 +218,9 @@ describe("sugarcube's Vite plugin", () => {
 
         expect(await css("text-ink")).toContain("--color-ink: #111111");
         expect(await css("text-text")).not.toContain(".text-text");
-        const problem = logged.find((each) => each.startsWith("tokens/base.json:9:17"));
+        const problem = logged.find((each) => each.startsWith("[sugarcube] tokens/base.json:9:17"));
         expect(problem?.split("\n").slice(0, 2)).toStrictEqual([
-            "tokens/base.json:9:17  error[missing-reference]",
+            "[sugarcube] tokens/base.json:9:17  error[missing-reference]",
             "  `color.inc` does not exist",
         ]);
         expect(problem).toContain("did you mean `color.ink`?");
@@ -229,6 +229,23 @@ describe("sugarcube's Vite plugin", () => {
         );
         expect(overlays).toEqual([]);
         expect(context.configProblems).toEqual([]);
+    });
+
+    it("keeps the last CSS, with no tick, when a save leaves the resolver with no tokens", async () => {
+        await project();
+        const { context, css, logged } = await serve();
+        const generated = () => logged.filter((line) => line.includes("✓ Generated")).length;
+        const before = generated();
+
+        const reload = reloaded(context);
+        await tokens({});
+        await reload;
+
+        expect(logged.join("\n")).toMatch(
+            /^\[sugarcube\] tokens\/tokens\.resolver\.json:1:1 {2}error\[no-tokens\]\n {2}the resolver has no tokens/m,
+        );
+        expect(await css("text-ink")).toContain("--color-ink: #111111");
+        expect(generated()).toBe(before);
     });
 
     it("prints each problem as its own error or warning", async () => {
@@ -309,7 +326,7 @@ describe("sugarcube's Vite plugin", () => {
         await rm(join(folder, "sugarcube.config.ts"));
         await until(() => context.configProblems.length > 0, "the config's problem");
         expect(logged.join("\n")).toMatch(
-            /^sugarcube\.config\.ts {2}error\[invalid-config\]\n {2}.*deleted/m,
+            /^\[sugarcube\] sugarcube\.config\.ts {2}error\[invalid-config\]\n {2}.*deleted/m,
         );
         expect(await css("text-ink")).toContain("--color-ink: #111111");
 
@@ -328,7 +345,9 @@ describe("sugarcube's Vite plugin", () => {
         await save("sugarcube.config.ts", "export default { variables: ;");
         await until(() => configProblems().length > 0, "the config's problem");
 
-        expect(logged.join("\n")).toMatch(/^sugarcube\.config\.ts {2}error\[invalid-config\]/m);
+        expect(logged.join("\n")).toMatch(
+            /^\[sugarcube\] sugarcube\.config\.ts {2}error\[invalid-config\]/m,
+        );
         expect(context.configProblems.length).toBeGreaterThan(0);
         expect(context.configProblems.every(({ kind }) => kind === "invalid-config")).toBe(true);
 
@@ -502,6 +521,22 @@ describe("vite build", () => {
         });
 
         await expect(built).rejects.toThrow("`color.inc` does not exist");
+    });
+
+    it("fails when the resolver has no tokens", async () => {
+        await project();
+        await tokens({});
+        const plugins = await sugarcube();
+
+        const built = build({
+            root: folder,
+            configFile: false,
+            logLevel: "silent",
+            plugins,
+            build: { write: false },
+        });
+
+        await expect(built).rejects.toThrow("the resolver has no tokens");
     });
 
     it("lists warnings, and builds", async () => {

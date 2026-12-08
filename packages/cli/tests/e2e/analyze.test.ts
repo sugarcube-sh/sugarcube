@@ -209,4 +209,15 @@ describe("analyze command", () => {
 
         expect(exitCode).toBe(0);
     });
+
+    it("says nothing about warnings in the tokens", { timeout: TEST_TIMEOUT }, async () => {
+        const warned = RESOLVER.replace('"orphan"', '"orphan "');
+        await writeFile(join(testDir, "design-tokens", "tokens.resolver.json"), warned);
+
+        expect((await run("validate")).stdout).toContain("warning");
+
+        const { stdout, exitCode } = await run("analyze unused");
+        expect(stdout).not.toContain("warning");
+        expect(exitCode).toBe(0);
+    });
 });

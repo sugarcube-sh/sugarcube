@@ -165,13 +165,22 @@ The `--watch` flag regenerates while you work:
 
 - It watches exactly the token files your resolver uses, and your markup files (`.tsx`, `.jsx`, `.vue`, `.svelte`, `.astro`, `.html` and so on) for utility class changes.
 - It reloads when your config file changes.
-- It keeps running when a file has a mistake, even at the start: it prints the problems, writes no CSS, and writes again once you fix them.
+- It keeps running when a file has a mistake, even at the start: it prints the problems, keeps your last CSS (there's none yet if the mistake was there at the start), and writes again once you fix them.
+
+Every line starts with `[sugarcube]`, so you can tell its output apart when it shares a terminal with other tools. Here a save breaks a token file, and the next save fixes it:
 
 ```text frame="none"
-[sugarcube] Generated in 11ms
-[sugarcube] Watching 4 token files + markup files...
-[sugarcube] space.json changed, wrote src/styles/variables.gen.css (9ms)
+[sugarcube] ✓ Generated in 5ms
+[sugarcube] Watching for changes
+
+[sugarcube] src/design-tokens/base.json:7:35  error[invalid-json]
+  `,` expected
+  7 |         "components": [0.2, 0.4, 08]
+    |                                   ^
+[sugarcube] ✓ Generated in 6ms
 ```
+
+With `--silent`, it prints errors but not warnings.
 
 Press `Ctrl+C` to stop watching.
 

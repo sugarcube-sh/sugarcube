@@ -121,6 +121,36 @@ describe("what breaks a rule of the spec is an error, and what is set aside a wa
         ]);
     });
 
+    it("a $ key the spec does not define at the top of tokens written in a resolver is an error, since no other tool writes them there, and one close to $ref suggests it", () => {
+        const resolver = JSON.stringify({
+            version: "2025.10",
+            sets: {
+                base: {
+                    sources: [
+                        { $re: "base.json" },
+                        { $themes: [], a: { $type: "number", $value: 1 } },
+                    ],
+                },
+            },
+            resolutionOrder: [{ $ref: "#/sets/base" }],
+        });
+        const files = { "tokens.resolver.json": resolver, "base.json": valid };
+
+        const found = readFromMemory({ files }).diagnostics.map(
+            ({ kind, severity, detail, help }) => [
+                kind,
+                severity,
+                "property" in detail ? detail.property : "",
+                help,
+            ],
+        );
+
+        expect(found).toStrictEqual([
+            ["unknown-property", "error", "$re", "did you mean `$ref`?"],
+            ["unknown-property", "error", "$themes", undefined],
+        ]);
+    });
+
     it("$extends on a token is an error, since only a group extends", () => {
         const text = `{
             "b": { "c": { "$type": "number", "$value": 3 } },
