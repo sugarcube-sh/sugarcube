@@ -15,7 +15,7 @@ Rather than implement the DTCG specifications yourself, build on a library that 
 
 The library passes every test in the community group's conformance suite. I've also paid a lot of attention to performance, particularly when working with large token systems.
 
-As of today, `dtcg` is also sugarcube's token engine. If you’re an existing sugarcube user, I’ve written a [separate post about the change and a few things to be aware of when upgrading].
+As of today, `dtcg` is also sugarcube's token engine. If you’re an existing sugarcube user, I’ve written [a separate post about the change and a few things to be aware of when upgrading](/blog/sugarcube-0-2).
 
 ## The library
 
@@ -39,7 +39,7 @@ for (const problem of tokens.diagnostics) {
 // color.json:16 `color.bleu.500` does not exist
 ```
 
-There is also an API for working with the different permutations of a resolver.[^1] You might, for example, be interested in how a particular token resolves across every theme.
+There is also an API for working with the different permutations of a resolver.[^permutations] You might, for example, be interested in how a particular token resolves across every permutation.
 
 ```ts
 import { toCSSValue } from "@sugarcube-sh/dtcg/css";
@@ -75,9 +75,9 @@ I needed a more robust foundation on which to build.
 
 ## Enter the community again
 
-At the same time as I was mulling this over - and, to be honest, putting it off - a couple of people gave me an important push.
+At the same time as I was mulling this over — and, to be honest, putting it off — a couple of people gave me an important push.
 
-The first was Binyamin Green, who [expressed a desire for a low-level DTCG lib](https://github.com/sugarcube-sh/sugarcube/discussions/153). I'm hoping he will have time to help improve `dtcg` in the near future, especially as it currently only does part of what he was asking for.
+The first was Binyamin Green, who expressed [a desire for a low-level DTCG lib](https://github.com/sugarcube-sh/sugarcube/discussions/153) and volunteered his time. I'm hoping he will be able to help improve `dtcg` in the near future.
 
 The second was Scott Riley, who was in search of a library that could, to paraphrase him slightly, make the structured data behave again.
 
@@ -89,4 +89,5 @@ The library is MIT licensed, available on [npm](https://www.npmjs.com/package/@s
 
 If you or your team are building some design token tooling, I’d love for you to give it a go. And if the library doesn’t do what you need it to do, or there is something you think it could do better, please [open an issue](https://github.com/sugarcube-sh/sugarcube/issues) or [start a discussion](https://github.com/sugarcube-sh/sugarcube/discussions).
 
-If you’d like to support the ongoing development of sugarcube, the project is on Open Collective, which also accommodates organisational contributions. You can also support my work through GitHub Sponsors.
+    
+[^permutations]: A resolver document can have modifiers, such as `mode`, and each modifier has a set of contexts, such as `light` and `dark`. A permutation is the set of tokens you get by choosing one context for each modifier. A resolver with a `mode` modifier (`light`, `dark`) and a `contrast` modifier (`normal`, `high`) has four permutations. See [Work with permutations](/dtcg/docs/guides/work-with-permutations/).
