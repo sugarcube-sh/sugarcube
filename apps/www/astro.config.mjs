@@ -10,10 +10,23 @@ import robotsTxt from "astro-robots-txt";
 import starlightLinksValidator from "starlight-links-validator";
 import starlightSidebarTopics from "starlight-sidebar-topics";
 import { defineConfig, fontProviders } from "astro/config";
-import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { siteConfig } from "./src/site.config";
 import { apiReference } from "./scripts/api-docs/integration.ts";
 import { PAGES } from "./scripts/api-docs/pages.ts";
+
+async function studioPlugins() {
+    const folder = process.env.SUGARCUBE_STUDIO;
+    if (!folder) return [];
+    const entry = resolve(folder, "dist/vite.mjs");
+    if (!existsSync(entry)) {
+        throw new Error(`No Studio build at ${entry}. Run \`pnpm build\` in Studio first.`);
+    }
+    const { default: sugarcubeStudio } = await import(pathToFileURL(entry).href);
+    return sugarcubeStudio();
+}
 
 const entryPointPages = PAGES.filter((page) => page.entry).map(
     (page) => `dtcg/docs/reference/${page.slug}`,
@@ -239,6 +252,7 @@ export default defineConfig({
                     },
                 },
             }),
+            ...(await studioPlugins()),
         ],
     },
     prefetch: true,

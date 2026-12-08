@@ -11,6 +11,7 @@
     "deploy": "pnpm run build && wrangler deploy",
     "dev": "pnpm run build:api && cross-env REGISTRY_URL=/r astro dev",
     "dev:debug": "cross-env DEBUG=sugarcube REGISTRY_URL=/r astro dev",
+    "dev:studio": "cross-env SUGARCUBE_STUDIO=../../../sugarcube-studio/packages/studio pnpm run dev",
     "preview": "astro preview",
     "type-check": "astro sync && tsc --noEmit"
   },
