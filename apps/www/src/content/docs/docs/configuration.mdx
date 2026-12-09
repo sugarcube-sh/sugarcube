@@ -156,7 +156,29 @@ export default defineConfig({
 });
 ```
 
-That gives `--ds-color-brand-primary`. With `delimiter: "_"` instead, `color.primary` becomes `--color_primary`.
+That gives `--ds-color-brand-primary`.
+
+The delimiter goes everywhere a dash would, including after the prefix. Dashes already in a token's name stay:
+
+```ts title="sugarcube.config.ts" ins={6}
+import { defineConfig } from "@sugarcube-sh/cli";
+
+export default defineConfig({
+  variables: {
+    prefix: "ds",
+    delimiter: "_"
+  }
+});
+```
+
+```css title="tokens.css"
+:root {
+  --ds_color_brand_primary: rgb(58.65 91.8 219.3);
+  --ds_button_hover-background: rgb(25.5 25.5 25.5);
+}
+```
+
+Here `color.brand.primary` becomes `--ds_color_brand_primary`, and `button.hover-background` becomes `--ds_button_hover-background`. With `case: "kebab"` as well, the words it splits are joined by the delimiter too: `color.brandPrimary` becomes `--ds_color_brand_primary`.
 
 ### Full control with `variableName`
 
