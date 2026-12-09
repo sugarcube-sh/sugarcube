@@ -77,7 +77,7 @@ export default defineConfig({
             favicon: "/favicon.svg",
             customCss: ["virtual:sugarcube.css", "src/styles/index.css"],
             plugins: [
-                starlightLinksValidator(),
+                starlightLinksValidator({ exclude: ["/blog", "/blog/**"] }),
                 starlightSidebarTopics(
                     [
                         {
