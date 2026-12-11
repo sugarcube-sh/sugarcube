@@ -7,7 +7,7 @@
     "build": "astro build"
   },
   "dependencies": {
-    "astro": "^7.4.13"
+    "astro": "^7.4.14"
   },
   "devDependencies": {
     "@sugarcube-sh/cli": "workspace:*",
