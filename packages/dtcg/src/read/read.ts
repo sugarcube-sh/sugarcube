@@ -2,6 +2,7 @@ import { type DesignTokens, createDesignTokens } from "../model/design-tokens.js
 import type { Input } from "../model/permutation.js";
 import type { ReadOptions, ReadText, TokensInMemory } from "../model/read-options.js";
 import type { FileResponse, FileText, FileRequest } from "./files/open.js";
+import { type Parse, createParseCache } from "./files/parse-cache.js";
 import { DiagnosticCollector, addPermutations } from "./diagnostics/diagnostics.js";
 import { type Loaded, load } from "./load.js";
 import { mergePermutations } from "./merge/merge-permutations.js";
@@ -64,7 +65,7 @@ export async function read(
     }
     options.onStage?.("load", performance.now() - started);
     const known = { entryFile: fileName(entry), texts: fetched, hasEveryFile: false };
-    return toDesignTokens(step.value, options, undefined, known);
+    return toDesignTokens(step.value, { known, options });
 }
 
 async function fetchAll(
@@ -105,20 +106,29 @@ export function readFromMemory(memory: TokensInMemory, options: ReadOptions = {}
         Object.entries(memory.files).map(([path, text]) => [normalise(path), text]),
     );
     const entry = memory.entryFile ?? findEntryFile(texts);
-    return readFromKnownFiles(createKnownFiles(entry, texts), options, undefined);
+    return readFromKnownFiles({ known: createKnownFiles(entry, texts), options });
 }
 
-function readFromKnownFiles(
-    known: KnownFiles,
-    options: ReadOptions,
-    previous: DesignTokens | undefined,
-): DesignTokens {
+interface ReadContext {
+    known: KnownFiles;
+    options: ReadOptions;
+    previous?: DesignTokens;
+    parse?: Parse;
+}
+
+function readFromKnownFiles(context: ReadContext): DesignTokens {
+    const { known, options, previous, parse } = context;
     const started = performance.now();
-    const run = load(fileName(known.entryFile), permutationOptions(options), previous?.resolver);
+    const run = load(
+        fileName(known.entryFile),
+        permutationOptions(options),
+        previous?.resolver,
+        parse,
+    );
     let step = run.next();
     while (!step.done) step = run.next(respondFromKnownFiles(known, step.value));
     options.onStage?.("load", performance.now() - started);
-    return toDesignTokens(step.value, options, previous, known);
+    return toDesignTokens(step.value, context);
 }
 
 function findEntryFile(texts: Map<string, string>): string {
@@ -142,12 +152,8 @@ function permutationOptions({
     return { inputs, limit: permutationLimit };
 }
 
-function toDesignTokens(
-    loaded: Loaded,
-    options: ReadOptions,
-    previous: DesignTokens | undefined,
-    known: KnownFiles,
-): DesignTokens {
+function toDesignTokens(loaded: Loaded, context: ReadContext): DesignTokens {
+    const { known, options, previous, parse = createParseCache() } = context;
     const {
         onStage,
         generators = [],
@@ -217,7 +223,8 @@ function toDesignTokens(
             texts: loaded.texts,
             newSpans: tracker.newSpans,
             known,
-            reread: (files, from) => readFromKnownFiles(files, options, from),
+            reread: (files, from) =>
+                readFromKnownFiles({ known: files, options, previous: from, parse }),
         },
     );
 }

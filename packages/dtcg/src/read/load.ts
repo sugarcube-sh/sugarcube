@@ -9,6 +9,7 @@ import {
     openFile,
     parseFile,
 } from "./files/open.js";
+import type { Parse } from "./files/parse-cache.js";
 import {
     type PermutationOptions,
     type LoadedPermutation,
@@ -34,9 +35,10 @@ export function* load(
     entry: string,
     options: PermutationOptions,
     previous: Resolver | undefined,
+    parse?: Parse,
 ): Generator<FileRequest, Loaded, FileResponse> {
     const diagnostics = new DiagnosticCollector();
-    const files = createFiles(diagnostics);
+    const files = createFiles(diagnostics, parse);
     yield* fetchFiles(files, [entry]);
 
     const root = parseFile(files, entry)?.root;

@@ -1,13 +1,8 @@
 import type { Span } from "../../model/location.js";
 import { relatedMessages } from "../../error-messages.js";
 import { diagnostic, type DiagnosticCollector } from "../diagnostics/diagnostics.js";
-import {
-    type JsonFile,
-    type JsonProblem,
-    type ParsedJson,
-    parseJson,
-    toSpan,
-} from "../json/parse.js";
+import { type JsonFile, type JsonProblem, type ParsedJson, toSpan } from "../json/parse.js";
+import { type Parse, parseAlways } from "./parse-cache.js";
 
 export type FileText = { text: string } | { missing: true };
 export type FileRequest = string[];
@@ -17,13 +12,14 @@ export type FileKind = "tokens" | "resolver";
 export interface Files {
     texts: Map<string, FileText>;
     parsed: Map<string, ParsedJson>;
+    parse: Parse;
     opened: Map<string, JsonFile | undefined>;
     used: string[];
     diagnostics: DiagnosticCollector;
 }
 
-export function createFiles(diagnostics: DiagnosticCollector): Files {
-    return { texts: new Map(), parsed: new Map(), opened: new Map(), used: [], diagnostics };
+export function createFiles(diagnostics: DiagnosticCollector, parse = parseAlways): Files {
+    return { texts: new Map(), parsed: new Map(), parse, opened: new Map(), used: [], diagnostics };
 }
 
 export function* fetchFiles(
@@ -41,7 +37,7 @@ export function parseFile(files: Files, path: string): ParsedJson | undefined {
     if (cached) return cached;
     const text = files.texts.get(path);
     if (!text || "missing" in text) return undefined;
-    const parsed = parseJson(text.text);
+    const parsed = files.parse(path, text.text);
     files.parsed.set(path, parsed);
     return parsed;
 }
