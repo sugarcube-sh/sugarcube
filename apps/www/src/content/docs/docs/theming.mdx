@@ -434,6 +434,8 @@ sugarcube generate --input brand=forest --variables dist/forest.css --variables-
 sugarcube generate --utilities-only
 ```
 
+Each file is complete, so load one per page. If you load a brand's file on top of a file with a dark mode, it can set dark's colors back to light. To combine brands with dark mode, leave out `path` and keep them in one file, with the default block on `:root` or `html`.
+
 ### Resolution order
 
 Modifiers in `resolutionOrder` are applied in sequence. Later entries override earlier ones:
