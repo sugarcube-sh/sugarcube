@@ -1,11 +1,17 @@
-import type { InputProblem } from "../../model/errors.js";
 import type { Input } from "../../model/permutation.js";
 import type { Resolver, ResolverContext } from "../../model/resolver.js";
 import type { ParentSet, Source } from "../../model/source.js";
 import { relatedMessages } from "../../error-messages.js";
 import { formatContextsLabel } from "../../lookup/permutation-label.js";
 import { diagnostic, type DiagnosticCollector } from "../diagnostics/diagnostics.js";
-import { type Modifier, checkInput, allModifiers, withDefaults } from "./input.js";
+import {
+    type Modifier,
+    allModifiers,
+    checkInput,
+    combinations,
+    expandInput,
+    withDefaults,
+} from "./input.js";
 import { type JsonFile, toPlainObject } from "../json/parse.js";
 import type { Loaded } from "../load.js";
 import type { ExpandedItem, LoadedSource, SourceEntry, SourcePiece } from "./sources.js";
@@ -24,14 +30,8 @@ export interface LoadedPermutation {
 
 type LoadedPermutations = Pick<Loaded, "permutations">;
 
-type RawInput = Readonly<Record<string, unknown>>;
-
 export interface PermutationOptions {
-    inputs:
-        | readonly RawInput[]
-        | ((resolver: Resolver) => readonly RawInput[])
-        | "all"
-        | "each-context";
+    inputs: readonly Readonly<Record<string, unknown>>[] | "all" | "each-context";
     limit: number;
 }
 
@@ -63,7 +63,7 @@ export function fromResolver(
     diagnostics: DiagnosticCollector,
 ): LoadedPermutations {
     const modifiers = allModifiers(part);
-    const inputs = selectInputs(part, options, diagnostics);
+    const inputs = selectInputs(modifiers, options, diagnostics);
     const findContext = (modifier: string, name: string | undefined) =>
         part.modifiers
             .find((each) => each.name === modifier)
@@ -85,46 +85,30 @@ export function fromResolver(
 type FindContext = (modifier: string, name: string | undefined) => ResolverContext | undefined;
 
 function selectInputs(
-    resolver: Resolver,
+    modifiers: Modifier[],
     { inputs, limit }: PermutationOptions,
     diagnostics: DiagnosticCollector,
 ): Input[] {
-    const modifiers = allModifiers(resolver);
     if (modifiers.length === 0) return [{}];
     if (inputs === "each-context") return getSingleModifierVariations(modifiers);
     if (inputs === "all") return getCombinationsWithinLimit(modifiers, limit, diagnostics);
-    const listed = typeof inputs === "function" ? inputs(resolver) : inputs;
-    const reported = new Set<string>();
-    const checked = listed.flatMap((raw, index) => {
-        const result = checkInput(modifiers, raw);
-        if (result.ok) return [result.input];
-        const unreported = result.problems.filter((problem) => {
-            const key = JSON.stringify(problem);
-            if (reported.has(key)) return false;
-            reported.add(key);
-            return true;
-        });
-        for (const problem of unreported) reportInput(modifiers, index, problem, diagnostics);
-        return [];
+    const checked = inputs.flatMap((raw, index) => {
+        const results = expandInput(modifiers, raw).map((each) => checkInput(modifiers, each));
+        const [problems = []] = results.flatMap((each) => (each.ok ? [] : [each.problems]));
+        for (const problem of problems) {
+            const span = modifiers.find(({ name }) => name === problem.modifier)?.span;
+            const declared = span && [{ message: relatedMessages.modifierDeclaredHere, span }];
+            diagnostics.add(
+                diagnostic(
+                    "input-invalid",
+                    { input: index, ...problem },
+                    { ...(declared && { relatedInformation: declared }) },
+                ),
+            );
+        }
+        return results.flatMap((each) => (each.ok ? [each.input] : []));
     });
     return distinct(modifiers, checked);
-}
-
-function reportInput(
-    modifiers: Modifier[],
-    index: number,
-    problem: InputProblem,
-    diagnostics: DiagnosticCollector,
-): void {
-    const span = modifiers.find(({ name }) => name === problem.modifier)?.span;
-    const declared = span && [{ message: relatedMessages.modifierDeclaredHere, span }];
-    diagnostics.add(
-        diagnostic(
-            "input-invalid",
-            { input: index, ...problem },
-            { ...(declared && { relatedInformation: declared }) },
-        ),
-    );
 }
 
 function distinct(modifiers: Modifier[], inputs: Input[]): Input[] {
@@ -143,23 +127,16 @@ function getCombinationsWithinLimit(
     diagnostics: DiagnosticCollector,
 ): Input[] {
     const count = modifiers.reduce((product, { contexts }) => product * contexts.length, 1);
-    if (count <= limit) return combinations(modifiers);
+    if (count <= limit) return combinations<Input>(modifiers, {});
     const built = getSingleModifierVariations(modifiers);
     diagnostics.add(diagnostic("permutation-limit", { count, limit, built: built.length }));
     return built;
 }
 
-function combinations(modifiers: Modifier[]): Input[] {
-    return modifiers.reduce<Input[]>(
-        (inputs, { name, contexts }) =>
-            inputs.flatMap((input) => contexts.map((context) => ({ ...input, [name]: context }))),
-        [{}],
-    );
-}
-
 function getSingleModifierVariations(modifiers: Modifier[]): Input[] {
-    const chosen = combinations(
+    const chosen = combinations<Input>(
         modifiers.filter(({ default: fallback }) => fallback === undefined),
+        {},
     );
     const walked = modifiers.flatMap((modifier) =>
         chosen.flatMap((choice) =>

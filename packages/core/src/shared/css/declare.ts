@@ -125,7 +125,7 @@ function getDeclaredPermutations(
             };
         });
     }
-    return listPermutations(configured, tokens.resolver).flatMap((listed) => {
+    return listPermutations(configured, tokens).flatMap((listed) => {
         const permutation = findPermutation(tokens, listed.input);
         if (!permutation) return [];
         const path = listed.path ?? config.variables.path;

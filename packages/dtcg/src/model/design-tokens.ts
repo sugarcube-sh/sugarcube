@@ -23,6 +23,7 @@ import { getSpan, SPAN_OF } from "../lookup/editor.js";
 import { findJsonPath } from "../lookup/json-path.js";
 import { findPermutation, getOnlyPermutation, PermutationError } from "../lookup/permutation.js";
 import { groupPermutationsBy } from "../lookup/group-permutations.js";
+import { allModifiers, expandInput } from "../read/resolver/input.js";
 import { createKnownFiles, type KnownFiles, withChanges } from "../read/files/known.js";
 import { exceptionMessages } from "../error-messages.js";
 import { samePropertyPath } from "./location.js";
@@ -114,6 +115,21 @@ export interface DesignTokens {
      * // => "mode: dark"
      */
     getPermutation(input?: Input): Permutation;
+    /**
+     * Lists the inputs that one with `"*"` stands for.
+     *
+     * Each `"*"` becomes every context of its modifier. With two, there's an input for every pair,
+     * in the resolver's order. An input without `"*"` is listed as it is, and so is a `"*"` for a
+     * modifier the resolver doesn't have.
+     *
+     * @param input - The input, such as `{ mode: "*" }`.
+     *
+     * @example
+     * // Every mode
+     * tokens.expandInput({ mode: "*" })
+     * // => [{ mode: "light" }, { mode: "dark" }]
+     */
+    expandInput(input: Input): readonly Input[];
     /**
      * Gets the permutations that read a file.
      *
@@ -404,6 +420,10 @@ class DesignTokensObject {
         const found = findPermutation(this.#self, input);
         if ("reason" in found) throw new PermutationError(found);
         return found;
+    }
+
+    expandInput(input: Input) {
+        return expandInput(allModifiers(this.#self.resolver), input);
     }
 
     getPermutationsReading(file: string) {

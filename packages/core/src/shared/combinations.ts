@@ -1,4 +1,4 @@
-import type { Input, Resolver, ResolverModifier } from "@sugarcube-sh/dtcg";
+import type { DesignTokens, Input } from "@sugarcube-sh/dtcg";
 import type { PermutationConfig } from "../types/config.js";
 
 export const EVERY_CONTEXT = "*";
@@ -27,18 +27,15 @@ export interface ListedPermutation {
 /**
  * Turns the config's permutations into the blocks to write.
  *
- * An entry with `"*"` becomes one block for each of that modifier's contexts. With two, it becomes one
- * for each pair, in the resolver's order: the modifier the resolver lists first changes slowest, as
- * in `dtcg`'s `"all"`. A modifier's name in braces, such as `{mode}`, is replaced with its context in
- * the selector, at-rule and path.
- *
- * If the resolver has no such modifier, `"*"` is left as it is, and the read reports it.
+ * An entry with `"*"` becomes one block for each input it stands for, as `tokens.expandInput` lists
+ * them. A modifier's name in braces, such as `{mode}`, is replaced with its context in the selector,
+ * at-rule and path.
  *
  * @param configured - `variables.permutations`.
- * @param resolver - The resolver the tokens are read from.
+ * @param tokens - The design tokens.
  *
  * @example
- * listPermutations([{ input: { mode: "*" }, selector: '[data-mode="{mode}"]' }], resolver)
+ * listPermutations([{ input: { mode: "*" }, selector: '[data-mode="{mode}"]' }], tokens)
  * // => [
  * //   { input: { mode: "light" }, selector: '[data-mode="light"]' },
  * //   { input: { mode: "dark" }, selector: '[data-mode="dark"]' },
@@ -46,51 +43,11 @@ export interface ListedPermutation {
  */
 export function listPermutations(
     configured: readonly PermutationConfig[],
-    resolver: Resolver | undefined,
+    tokens: DesignTokens,
 ): ListedPermutation[] {
     return configured.flatMap((entry) =>
-        expandInput(entry.input, resolver).map((input) => fillIn(entry, input)),
+        tokens.expandInput(entry.input).map((input) => fillIn(entry, input)),
     );
-}
-
-function expandInput(input: Input, resolver: Resolver | undefined): Input[] {
-    let inputs: Input[] = [{}];
-    for (const [name, context] of inResolverOrder(input, resolver)) {
-        const expanded: Input[] = [];
-        for (const partial of inputs) {
-            for (const one of contextsFor(name, context, resolver))
-                expanded.push({ ...partial, [name]: one });
-        }
-        inputs = expanded;
-    }
-    return inputs;
-}
-
-function inResolverOrder(input: Input, resolver: Resolver | undefined): [string, string][] {
-    const order = (resolver?.resolutionOrder ?? []).flatMap((item) =>
-        "modifier" in item ? [item.modifier] : [],
-    );
-    const place = (name: string) => {
-        const modifier = findModifier(name, resolver);
-        return modifier ? order.indexOf(modifier.name) : order.length;
-    };
-    return Object.entries(input).sort(([a], [b]) => place(a) - place(b));
-}
-
-function contextsFor(name: string, context: string, resolver: Resolver | undefined): string[] {
-    if (context !== EVERY_CONTEXT) return [context];
-    const modifier = findModifier(name, resolver);
-    return modifier ? modifier.contexts.map((each) => each.name) : [context];
-}
-
-function findModifier(name: string, resolver: Resolver | undefined): ResolverModifier | undefined {
-    const modifiers = resolver?.modifiers ?? [];
-    const inAnyCase = modifiers.filter((each) => each.name.toLowerCase() === name.toLowerCase());
-    return modifiers.find((each) => each.name === name) ?? onlyOne(inAnyCase);
-}
-
-function onlyOne<T>(items: readonly T[]): T | undefined {
-    return items.length === 1 ? items[0] : undefined;
 }
 
 function fillIn({ selector, atRule, path }: PermutationConfig, input: Input): ListedPermutation {
