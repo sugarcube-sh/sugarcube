@@ -5,4 +5,4 @@
 "@sugarcube-sh/vite": patch
 ---
 
-A brand's block no longer undoes dark mode when the default block's selector is `html`.
+A default block on `html` now works the same as one on `:root`, so other blocks no longer repeat its values and override each other.
