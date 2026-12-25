@@ -4,6 +4,7 @@ import type {
     ParsedReference,
 } from "../model/reference.js";
 import type { Move } from "../model/change.js";
+import type { JsonValue } from "../model/json.js";
 import { tokenPath } from "../path.js";
 import { encodePointer, refSteps } from "../read/json/pointer.js";
 import { pointerParts } from "../read/merge/target.js";
@@ -138,4 +139,21 @@ export function applyMovesToReference(
     if (now === path) return ref;
     const pointer = encodePointer([...now.split("."), ...(inside ? ["$value", ...inside] : [])]);
     return { syntax: "json-pointer", pointer };
+}
+
+export function writeReference(reference: ParsedReference): JsonValue {
+    return reference.syntax === "curly-brace" ? `{${reference.path}}` : { $ref: reference.pointer };
+}
+
+export function applyMovesToWrittenValue(value: JsonValue, moves: readonly Move[]): JsonValue {
+    const reference = parseReference(value);
+    if (reference) return writeReference(applyMovesToReference(reference, moves));
+    if (Array.isArray(value)) return value.map((each) => applyMovesToWrittenValue(each, moves));
+    if (!isJsonObject(value)) return value;
+    return Object.fromEntries(
+        Object.entries(value).map(([key, each]) => [
+            key,
+            applyMovesToWrittenValue(each as JsonValue, moves),
+        ]),
+    );
 }

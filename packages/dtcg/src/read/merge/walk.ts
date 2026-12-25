@@ -22,12 +22,13 @@ import { similarName } from "../diagnostics/similar.js";
 import type { LoadedSource } from "../resolver/sources.js";
 import {
     EXPECTED,
+    isMemberName,
     isProperty,
     isTokenKey,
     OTHER_SPEC_KEYS,
     OWN_PROPERTIES,
-    type OwnProperty,
     readProperty,
+    type OwnProperty,
 } from "./spec-keys.js";
 
 export interface Properties {
@@ -455,10 +456,6 @@ function suggestReference(value: unknown): string | undefined {
 
 function isOwnProperty(key: string): key is OwnProperty {
     return OWN.has(key);
-}
-
-function isMemberName(key: string): boolean {
-    return !key.startsWith("$") || key === "$root";
 }
 
 function containsToken(node: Node): boolean {
