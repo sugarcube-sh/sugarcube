@@ -256,9 +256,10 @@ export interface DesignTokens {
      * A token is compared by what it says, not what it resolves to. So changing `color.blue.500` is
      * one change, not one for every token that refers to it.
      *
-     * It also finds changes to how the files write tokens, even when no value changes: the order a
-     * file writes a group in, and which files write a token or group. Whitespace, comments and the
-     * order of a token or group's own properties don't count.
+     * Any change to what a file writes for a token or group is reported, and moves only pair each
+     * one with its earlier self. That includes a reference rewritten by a rename, a group
+     * written in a new order, and a file that starts or stops writing a token, even when no value
+     * changes. Whitespace, comments and the order of a token or group's own properties don't count.
      *
      * @param before - An earlier read, such as the tokens before
      * {@link DesignTokens.reread | reread}.

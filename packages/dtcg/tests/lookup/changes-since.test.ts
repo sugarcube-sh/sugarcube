@@ -73,6 +73,13 @@ const renamed = (from: string, path: string, properties: string[] = [], kind = "
     in: "every permutation",
 });
 
+const rewritten = (path: string) => ({
+    kind: "definition-changed",
+    path,
+    file: "base.json",
+    in: "every permutation",
+});
+
 function brief(before: DesignTokens, after: DesignTokens, moved?: Move[]) {
     return after.getChangesSince(before, moved && { moves: moved }).map((change) => {
         const shown: Record<string, unknown> = { kind: change.kind, path: change.path };
@@ -218,34 +225,107 @@ describe("getChangesSince", () => {
         ]);
     });
 
-    it("gives a token moved as a rename, and the references a rename rewrote as no change", () => {
+    it("gives a token moved as a rename, and each reference the rename rewrote as a definition changed", () => {
         const moved = renamedKey("sm", "small", px(4));
         const after = read({ base: changed(["space", "gap"], { $value: "{space.small}" }, moved) });
         expect(brief(read(), after, [{ from: "space.sm", to: "space.small" }])).toEqual([
             renamed("space.sm", "space.small"),
+            rewritten("space.gap"),
         ]);
     });
 
-    it("gives no change for a reference a rename rewrote in a value that isn't valid", () => {
+    it("gives what the file wrote before and after a rename rewrote a reference, a $ref or a $extends", () => {
+        const at = (space: string, button: string) =>
+            readFromMemory({
+                files: {
+                    "tokens.resolver.json": lightDark(["space.json", "button.json"], []),
+                    "space.json": JSON.stringify({
+                        space: { $type: "dimension", [space]: px(8) },
+                    }),
+                    "button.json": JSON.stringify({
+                        [button]: { $type: "dimension", gap: { $value: `{space.${space}}` } },
+                        card: {
+                            $type: "dimension",
+                            inset: { $value: { $ref: `#/space/${space}/$value` } },
+                        },
+                        link: { $extends: `{${button}}` },
+                    }),
+                },
+            });
+        const inButton = { kind: "definition-changed", file: "button.json" };
+
+        const spaceMoved = at("medium", "button").getChangesSince(at("md", "button"), {
+            moves: [{ from: "space.md", to: "space.medium" }],
+        });
+        expect(spaceMoved).toMatchObject([
+            { kind: "renamed", from: "space.md", path: "space.medium", properties: [] },
+            {
+                ...inButton,
+                path: "button.gap",
+                before: { value: "{space.md}" },
+                after: { value: "{space.medium}" },
+            },
+            {
+                ...inButton,
+                path: "card.inset",
+                before: { value: { $ref: "#/space/md/$value" } },
+                after: { value: { $ref: "#/space/medium/$value" } },
+            },
+        ]);
+
+        const buttonMoved = at("md", "btn").getChangesSince(at("md", "button"), {
+            moves: [{ from: "button", to: "btn" }],
+        });
+        expect(buttonMoved).toMatchObject([
+            { kind: "group-renamed", from: "button", path: "btn", properties: [] },
+            {
+                ...inButton,
+                path: "link",
+                before: { extends: "button" },
+                after: { extends: "btn" },
+            },
+            { kind: "renamed", from: "button.gap", path: "btn.gap", properties: [] },
+        ]);
+    });
+
+    it("gives a rewritten reference once when the token's own change shows it", () => {
+        const moved = renamedKey("sm", "small", px(4));
+        const gap = { $value: "{space.small}", $description: "Between items" };
+        const after = read({ base: changed(["space", "gap"], gap, moved) });
+        expect(brief(read(), after, [{ from: "space.sm", to: "space.small" }])).toEqual([
+            renamed("space.sm", "space.small"),
+            {
+                kind: "changed",
+                path: "space.gap",
+                properties: ["description"],
+                in: "every permutation",
+            },
+        ]);
+    });
+
+    it("gives a definition changed, not a value, for a reference a rename rewrote in a value that isn't valid", () => {
         const broken = (name: string) => ({
             $value: { value: { $ref: `#/space/${name}/$value/value` }, unit: "furlong" },
         });
         const moved = renamedKey("sm", "small", px(4));
-        const rewritten = changed(["space", "gap"], { $value: "{space.small}" }, moved);
+        const withGap = changed(["space", "gap"], { $value: "{space.small}" }, moved);
         const before = read({ base: changed(["space", "odd"], broken("sm")) });
-        const after = read({ base: changed(["space", "odd"], broken("small"), rewritten) });
+        const after = read({ base: changed(["space", "odd"], broken("small"), withGap) });
         expect(brief(before, after, [{ from: "space.sm", to: "space.small" }])).toEqual([
             renamed("space.sm", "space.small"),
+            rewritten("space.gap"),
+            rewritten("space.odd"),
         ]);
     });
 
-    it("gives a group renamed, and one rename per token inside, and none for tokens pointing in", () => {
+    it("gives a group renamed, and one rename per token inside, and a definition changed for each token pointing in", () => {
         const text = { $type: "dimension", size: { $value: "{type.body}" } };
         const after = read({ base: { space: base.space, type: base.typography, text } });
         expect(brief(read(), after, [{ from: "typography", to: "type" }])).toEqual([
             renamed("typography", "type", [], "group-renamed"),
             renamed("typography.body", "type.body"),
             renamed("typography.heading", "type.heading"),
+            rewritten("text.size"),
         ]);
     });
 
@@ -262,6 +342,7 @@ describe("getChangesSince", () => {
         const after = read({ base: changed(["space", "gap"], { $value: "{space.small}" }, moved) });
         expect(brief(read(), after, [{ from: "space.sm", to: "space.small" }])).toEqual([
             renamed("space.sm", "space.small", ["value"]),
+            rewritten("space.gap"),
         ]);
     });
 
@@ -274,6 +355,7 @@ describe("getChangesSince", () => {
         const before = read({ dark: {} });
         expect(brief(before, after, [{ from: "space.sm", to: "space.md" }])).toEqual([
             renamed("space.sm", "space.md"),
+            rewritten("space.gap"),
             { kind: "removed", path: "space.md", in: "every permutation" },
         ]);
     });
@@ -285,7 +367,10 @@ describe("getChangesSince", () => {
             { from: "space.sm", to: "space.small" },
             { from: "space.small", to: "space.tiny" },
         ];
-        expect(brief(read(), after, moves)).toEqual([renamed("space.sm", "space.tiny")]);
+        expect(brief(read(), after, moves)).toEqual([
+            renamed("space.sm", "space.tiny"),
+            rewritten("space.gap"),
+        ]);
     });
 
     it("follows a move through a JSON Pointer reference", () => {
@@ -297,7 +382,7 @@ describe("getChangesSince", () => {
         const changes = brief(read({ base: pointing }), after, [
             { from: "space.sm", to: "space.small" },
         ]);
-        expect(changes.map((change) => change.path)).toEqual(["space.small"]);
+        expect(changes).toEqual([renamed("space.sm", "space.small"), rewritten("space.gap")]);
     });
 
     it("gives groups added, removed and changed, an empty group included", () => {
@@ -491,7 +576,11 @@ describe("getChangesSince", () => {
         const changes = brief(read({ base: button("base") }), read({ base: button("core") }), [
             { from: "button.base", to: "button.core" },
         ]);
-        expect(changes.map((change) => change.kind)).toEqual(["group-renamed", "renamed"]);
+        expect(changes.map((change) => change.kind)).toEqual([
+            "group-renamed",
+            "definition-changed",
+            "renamed",
+        ]);
     });
 
     it("gives an invalid value edited as a change", () => {
@@ -785,7 +874,7 @@ describe("getChangesSince, for which files write a token or group", () => {
         ]);
     });
 
-    it("leaves out references a rename rewrote, in a replaced definition too", () => {
+    it("gives references a rename rewrote, in a replaced definition too", () => {
         const at = (name: string) =>
             readFiles({
                 "base.json": {
@@ -794,7 +883,6 @@ describe("getChangesSince, for which files write a token or group", () => {
                     pad: { $type: "number", $value: { $ref: `#/space/${name}/$value` } },
                     pin: { $type: "number", $ref: `#/space/${name}` },
                     line: { $type: "cubicBezier", $value: [0, `{space.${name}}`, 1, 1] },
-                    card: { $extends: "{space}" },
                 },
                 "more.json": {
                     gap: { $type: "number", $value: 1 },
@@ -804,7 +892,9 @@ describe("getChangesSince, for which files write a token or group", () => {
                 },
             });
         const changes = brief(at("sm"), at("small"), [{ from: "space.sm", to: "space.small" }]);
-        expect(changes.filter(({ kind }) => String(kind).startsWith("definition"))).toEqual([]);
+        expect(changes.filter(({ kind }) => String(kind).startsWith("definition"))).toEqual(
+            ["gap", "pad", "pin", "line"].map(rewritten),
+        );
     });
 
     it("leaves out a replaced reference a rename didn't rewrite, since its file is the same", () => {

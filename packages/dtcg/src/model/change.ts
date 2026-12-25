@@ -24,8 +24,11 @@ export type GroupProperty = "type" | "description" | "deprecated" | "extensions"
  *
  * `"group-reordered"` and the three `"definition-…"` kinds are changes to how one file writes a
  * group or token, so only they have a `file`. For `"group-reordered"`, `before` and `after` are the
- * paths of what the file writes in the group, in order. A `"definition-changed"` is left out when
- * another change already shows it.
+ * paths of what the file writes in the group, in order.
+ *
+ * Any change to what a file writes is reported, and moves only pair tokens and groups. So a
+ * reference rewritten by a rename is a `"definition-changed"`. A `"definition-changed"` is left out
+ * when another change already shows it.
  *
  * @example
  * // color.blue.500 has a new value
@@ -48,6 +51,18 @@ export type GroupProperty = "type" | "description" | "deprecated" | "extensions"
  * //     file: "color.json",
  * //     before: ["color.blue.500", "color.blue.300"],
  * //     after: ["color.blue.300", "color.blue.500"],
+ * //     permutations: [light, dark],
+ * // }
+ *
+ * @example
+ * // space.md was renamed to space.medium, which rewrote button.gap's reference
+ * change
+ * // => {
+ * //     kind: "definition-changed",
+ * //     path: "button.gap",
+ * //     file: "button.json",
+ * //     before: { value: "{space.md}" },
+ * //     after: { value: "{space.medium}" },
  * //     permutations: [light, dark],
  * // }
  *

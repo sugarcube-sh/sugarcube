@@ -9,7 +9,6 @@ import type { Source } from "../model/source.js";
 import type { Token } from "../model/token.js";
 import { isMemberName } from "../read/merge/spec-keys.js";
 import { isJsonObject } from "../values/json.js";
-import { applyMovesToWrittenValue } from "../values/references.js";
 import { isEqualJson } from "../values/same-value.js";
 import type { ChangeEntry, FoundChange } from "./changes-since.js";
 import { getSpan } from "./editor.js";
@@ -78,11 +77,11 @@ export class DefinitionChanges {
         after: Token | Group,
     ): { isWrittenTheSame: boolean; order?: { before: string[]; after: string[] } } {
         if (before.kind === "token" || after.kind === "token") {
-            return { isWrittenTheSame: this.#isSameAfterMoves(was.json, now.json) };
+            return { isWrittenTheSame: isEqualJson(was.json, now.json) };
         }
         const childrenBefore = getChildrenInFile(before, was.source, this.#before);
         const childrenAfter = getChildrenInFile(after, now.source, this.#after);
-        const isWrittenTheSame = this.#isSameAfterMoves(
+        const isWrittenTheSame = isEqualJson(
             this.#getOwnProperties(was, childrenBefore, this.#before),
             this.#getOwnProperties(now, childrenAfter, this.#after),
         );
@@ -101,10 +100,6 @@ export class DefinitionChanges {
         const same = getDefinitionText(was, this.#before) === getDefinitionText(now, this.#after);
         this.#sameText.set(now, { was, same });
         return same;
-    }
-
-    #isSameAfterMoves(was: JsonValue, now: JsonValue): boolean {
-        return isEqualJson(applyMovesToDefinition(was, this.#moves), now);
     }
 
     #getOwnProperties(
@@ -223,17 +218,6 @@ function pickOwnProperties(json: JsonValue): Record<string, JsonValue> {
         string,
         JsonValue
     >;
-}
-
-function applyMovesToDefinition(json: JsonValue, moves: Move[]): unknown {
-    if (moves.length === 0 || !isJsonObject(json)) return json;
-    const { $value, $extends, $ref } = json as Record<string, JsonValue>;
-    return {
-        ...json,
-        ...($value !== undefined && { $value: applyMovesToWrittenValue($value, moves) }),
-        ...($extends !== undefined && { $extends: applyMovesToWrittenValue($extends, moves) }),
-        ...(typeof $ref === "string" && (applyMovesToWrittenValue({ $ref }, moves) as object)),
-    };
 }
 
 function findFromSameFile(
