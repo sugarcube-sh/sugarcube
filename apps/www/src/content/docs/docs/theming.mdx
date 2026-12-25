@@ -270,6 +270,57 @@ variables: {
 }
 ```
 
+### A block for each group
+
+You can also let a page mix looks, such as the colors of one with the fonts of another. Add `group` to write only that group's tokens:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    { input: { look: "*" }, group: "color", selector: '[data-look~="{look}/color"]' },
+    { input: { look: "*" }, group: "font", selector: '[data-look~="{look}/font"]' },
+  ]
+}
+```
+
+With a `look` modifier that has a `standard` and a `holiday` context, the output is:
+
+```css
+:root {
+  --color-surface: #ffffff;
+  --color-text: #1a1a1a;
+  --font-body: Inter;
+  --font-heading: Inter;
+}
+
+[data-look~="standard/color"] {
+  --color-surface: #ffffff;
+  --color-text: #1a1a1a;
+}
+
+[data-look~="holiday/color"] {
+  --color-surface: #7a1f2b;
+  --color-text: #fff4e6;
+}
+
+[data-look~="standard/font"] {
+  --font-heading: Inter;
+}
+
+[data-look~="holiday/font"] {
+  --font-heading: Lobster;
+}
+```
+
+Then name the looks you want in your HTML:
+
+```html
+<section data-look="holiday/color standard/font">…</section>
+```
+
+If a color refers to a token in another group, and a look changes that token, write that group too: `group: ["color", "palette"]`. sugarcube warns when one is missing.
+
 ## Theming nested elements
 
 Usually you set a theme on `<html>` and everything inside inherits it. But sometimes you want to theme just part of a page — a card, a sidebar, an embedded preview — by putting `data-theme` on a nested element instead of the root.

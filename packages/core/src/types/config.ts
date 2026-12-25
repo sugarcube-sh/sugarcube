@@ -57,6 +57,12 @@ export type PermutationConfig = {
      * @default `variables.path`
      */
     readonly path?: string;
+    /**
+     * The group whose tokens to write, such as `"color"`, or an array of groups.
+     *
+     * Leave it out to write every group.
+     */
+    readonly group?: string | readonly string[];
 };
 
 /**

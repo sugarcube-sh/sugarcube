@@ -265,6 +265,15 @@ it("says a selector with only spaces is empty", () => {
     ).toEqual(["`variables.permutations.0.selector.1` is empty"]);
 });
 
+it("takes a group's name or a list of them, and says when either is empty", () => {
+    const withGroup = (group: unknown) =>
+        mistakesIn({ variables: { permutations: [{ input: {}, selector: ":root", group }] } });
+    expect(withGroup("color")).toEqual([]);
+    expect(withGroup(["color", "border"])).toEqual([]);
+    expect(withGroup("")).toEqual(["`variables.permutations.0.group` is empty"]);
+    expect(withGroup([])).toEqual(["`variables.permutations.0.group` lists no groups"]);
+});
+
 it("doesn't take a function as a selector", () => {
     expect(
         mistakesIn({

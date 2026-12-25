@@ -15,7 +15,9 @@ import {
     createDiagnostic,
     locateProblems,
 } from "../diagnostics.js";
+import { findGroupProblems } from "./groups.js";
 import { findFallbacks } from "./polyfill.js";
+import { getRedeclareOption } from "./redeclare.js";
 import { findTextZoomProblems } from "./text-zoom.js";
 import { createCSSWriterOptions } from "./writer-options.js";
 
@@ -92,6 +94,7 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
             ...tokens.diagnostics,
             ...deprecated,
             ...findDefaultsNotFirst(entries),
+            ...findGroupProblems(entries, getRedeclareOption(config)),
             ...locateProblems(tokens, [
                 ...findTextZoomProblems(
                     permutations,

@@ -375,6 +375,68 @@ describe("getCSSBlocks, the modifiers a block's input names", () => {
     });
 });
 
+describe("getCSSBlocks, a block with a group", () => {
+    const rootBlock = () => ({ input: {}, selector: ":root" });
+    const looks = themed(
+        {
+            color: { surface: color("#112244"), text: color("#111111") },
+            border: { card: color("{color.surface}") },
+            size: {
+                sm: { $type: "dimension", $value: px(8) },
+                md: { $type: "dimension", $value: px(16) },
+            },
+        },
+        {
+            color: { surface: color("#ffccdd") },
+            size: { sm: { $type: "dimension", $value: px(10) } },
+        },
+    );
+    const only = (group: string | string[], selector = '[data-mode="dark"]') => ({
+        input: { mode: "dark" },
+        selector,
+        group,
+    });
+
+    it("writes only the group's tokens, and all of them when no earlier block reaches it", () => {
+        const [colors] = getCSSBlocks(looks, [only("color")]);
+        expect(written(colors)).toStrictEqual([
+            "--color-surface: #ffccdd",
+            "--color-text: #111111",
+        ]);
+    });
+
+    it("writes what changes in each group when given several, and what refers to it", () => {
+        const [, both] = getCSSBlocks(looks, [rootBlock(), only(["color", "border"])]);
+        expect(written(both)).toStrictEqual([
+            "--color-surface: #ffccdd",
+            "--border-card: var(--color-surface)",
+        ]);
+    });
+
+    it("leaves out what refers to a change from outside the group", () => {
+        const [, colors] = getCSSBlocks(looks, [rootBlock(), only("color")]);
+        expect(written(colors)).toStrictEqual(["--color-surface: #ffccdd"]);
+    });
+
+    it("writes again what refers to a change another group's block makes, wherever that block is listed", () => {
+        const [, , after] = getCSSBlocks(looks, [rootBlock(), only("color"), only("border")]);
+        const [, before] = getCSSBlocks(looks, [rootBlock(), only("border"), only("color")]);
+        expect(written(after)).toStrictEqual(["--border-card: var(--color-surface)"]);
+        expect(written(before)).toStrictEqual(["--border-card: var(--color-surface)"]);
+    });
+
+    it("counts only what an earlier block with a group wrote as written", () => {
+        const [, sizes] = getCSSBlocks(looks, [only("color"), only("size")]);
+        expect(written(sizes)).toStrictEqual(["--size-sm: 10px", "--size-md: 16px"]);
+    });
+
+    it("writes nothing for a group the permutation doesn't have, or a token's path", () => {
+        const [none, token] = getCSSBlocks(looks, [only("colour"), only("color.surface")]);
+        expect(written(none)).toStrictEqual([]);
+        expect(written(token)).toStrictEqual([]);
+    });
+});
+
 describe("toCSS", () => {
     const blocks = getCSSBlocks(tokens, [
         root,

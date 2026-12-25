@@ -1,6 +1,7 @@
 import type { Token } from "@sugarcube-sh/dtcg";
 import type { CSSDeclarations } from "@sugarcube-sh/dtcg/css";
 import type { Declarations } from "../css/declare.js";
+import { writesToken } from "../css/groups.js";
 
 export type UtilityVariable = { property: string; name: string };
 
@@ -10,11 +11,13 @@ export type UtilityVariable = { property: string; name: string };
  * - `name` is its variable's name, such as `"--color-primary"`.
  * - `variables` has a variable for each CSS property, for a typography token.
  * - `private` is set for a token no permutation declares. It's `true` when the token isn't written.
+ * - `notInAGroup` is set for a token left out by the `group` of every permutation.
  */
 export type UtilityToken =
     | { token: Token; name: string }
     | { token: Token; variables: UtilityVariable[] }
-    | { token: Token; private: boolean };
+    | { token: Token; private: boolean }
+    | { token: Token; notInAGroup: true };
 
 /**
  * Gets the tokens utility classes can use, with each one's variable.
@@ -35,7 +38,12 @@ export function getUtilityTokens({ entries }: Declarations): UtilityToken[] {
         utilityTokens.push(each);
     };
     for (const declared of declarations)
-        for (const each of getDeclaredUtilityTokens(declared)) add(each);
+        for (const each of getDeclaredUtilityTokens(declared)) {
+            const { token } = each;
+            if (seen.has(token.path)) continue;
+            const isWritten = entries.some((entry) => writesToken(entry, token.path));
+            add(isWritten ? each : { token, notInAGroup: true });
+        }
     for (const { undeclared } of declarations) {
         for (const { token, reason } of undeclared) add({ token, private: reason === "skipped" });
     }

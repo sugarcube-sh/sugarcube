@@ -22,6 +22,7 @@ export interface ListedPermutation {
     readonly selector: string | readonly string[];
     readonly atRule?: string;
     readonly path?: string;
+    readonly group?: string | readonly string[];
 }
 
 /**
@@ -50,7 +51,10 @@ export function listPermutations(
     );
 }
 
-function fillIn({ selector, atRule, path }: PermutationConfig, input: Input): ListedPermutation {
+function fillIn(
+    { selector, atRule, path, group }: PermutationConfig,
+    input: Input,
+): ListedPermutation {
     const fill = (template: string) =>
         template.replaceAll(NAMED_MODIFIER, (named, name: string) => input[name] ?? named);
     return {
@@ -58,5 +62,6 @@ function fillIn({ selector, atRule, path }: PermutationConfig, input: Input): Li
         selector: typeof selector === "string" ? fill(selector) : selector.map(fill),
         atRule: atRule && fill(atRule),
         path: path && fill(path),
+        group,
     };
 }

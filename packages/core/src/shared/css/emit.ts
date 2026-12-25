@@ -1,9 +1,9 @@
 import type { InternalConfig } from "../../types/config.js";
 import type { AnyDiagnostic } from "../../types/diagnostics.js";
 import type { CSSFileOutput } from "../../types/generate.js";
-import { createDiagnostic } from "../diagnostics.js";
 import { getCSSBlocks, toCSS } from "@sugarcube-sh/dtcg/css";
 import type { Declarations, DeclaredPermutation } from "./declare.js";
+import { getRedeclareOption } from "./redeclare.js";
 
 /**
  * Writes the CSS variables files.
@@ -34,10 +34,11 @@ export function emitCSS(
         const css = toCSS(
             getCSSBlocks(
                 declared.tokens,
-                entries.map(({ selector, atRule, input }) => ({
+                entries.map(({ selector, atRule, input, group }) => ({
                     input,
                     selector,
                     ...(atRule && { atRules: [atRule] }),
+                    ...(group !== undefined && { group }),
                     redeclare,
                 })),
                 { writer: declared.writer },
@@ -46,23 +47,4 @@ export function emitCSS(
         return css ? [{ path, css }] : [];
     });
     return { files, diagnostics: renamed };
-}
-
-function getRedeclareOption(config: InternalConfig): {
-    redeclare: boolean;
-    renamed: AnyDiagnostic[];
-} {
-    const { redeclareDependents, propagateDependents } = config.variables;
-    return {
-        redeclare: redeclareDependents ?? propagateDependents ?? true,
-        renamed:
-            propagateDependents === undefined
-                ? []
-                : [
-                      createDiagnostic("option-renamed", {
-                          from: "propagateDependents",
-                          to: "redeclareDependents",
-                      }),
-                  ],
-    };
 }

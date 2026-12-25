@@ -18,6 +18,7 @@ function tokensFor(files: Record<string, unknown>, variables: Variables = {}) {
         const { path, type } = listed.token;
         if ("name" in listed) return { path, type, name: listed.name };
         if ("variables" in listed) return { path, type, variables: listed.variables };
+        if ("notInAGroup" in listed) return { path, type, notInAGroup: true };
         return { path, type, private: listed.private };
     });
 }
@@ -156,4 +157,33 @@ describe("getUtilityTokens", () => {
             },
         ]);
     });
+});
+
+it("marks a token that every permutation's group leaves out", () => {
+    const files = {
+        "tokens.json": { color: { red: color("#ff0000") }, space: { sm: dimension(8) } },
+    };
+    const permutations = [{ input: {}, selector: ":root", group: "color" }];
+    expect(tokensFor(files, { permutations })).toStrictEqual([
+        { path: "color.red", type: "color", name: "--color-red" },
+        { path: "space.sm", type: "dimension", notInAGroup: true },
+    ]);
+});
+
+it("marks a token only one context has, when that context's group leaves it out", () => {
+    const files = {
+        ...themed,
+        "base.json": { color: { red: color("#ff0000") } },
+        "dark.json": { space: { wide: dimension(40) } },
+    };
+    const variables: Variables = {
+        permutations: [
+            { input: {}, selector: ":root" },
+            { input: { theme: "dark" }, selector: ".dark", group: "color" },
+        ],
+    };
+    expect(tokensFor(files, variables)).toStrictEqual([
+        { path: "color.red", type: "color", name: "--color-red" },
+        { path: "space.wide", type: "dimension", notInAGroup: true },
+    ]);
 });
