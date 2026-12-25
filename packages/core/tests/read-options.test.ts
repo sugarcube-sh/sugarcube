@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readFromMemory } from "@sugarcube-sh/dtcg";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fillDefaults } from "../src/node/config/normalize.js";
 import { createReadOptions } from "../src/shared/read-options.js";
 
@@ -72,17 +72,6 @@ describe("createReadOptions", () => {
             { theme: "dark", brand: "house" },
             { theme: "dark", brand: "ocean" },
         ]);
-    });
-
-    it("reads without calling a selector function", () => {
-        const selector = vi.fn(() => ".brand");
-        readWith({
-            permutations: [
-                { input: {}, selector: ":root" },
-                { input: { brand: "*" }, selector },
-            ],
-        });
-        expect(selector).not.toHaveBeenCalled();
     });
 
     it("reads a hex-string color as sRGB, keeping the hex", () => {

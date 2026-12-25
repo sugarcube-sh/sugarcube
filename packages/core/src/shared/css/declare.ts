@@ -44,8 +44,7 @@ export interface Declarations {
  * Both `emitCSS` and `getUtilityTokens` use the result.
  * A modifier with no default and no `permutations` in the config declares nothing. Nor does a
  * resolver with no tokens and no other error, which is a `no-tokens` error.
- * An entry whose input doesn't fit the resolver declares nothing; the read reports it. Nor does one
- * whose selector is empty, which is reported here.
+ * An entry whose input doesn't fit the resolver declares nothing; the read reports it.
  *
  * @param tokens - The design tokens read with `createReadOptions`.
  * @param config - The config with its defaults.
@@ -81,8 +80,7 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
         };
     }
 
-    const listed = getDeclaredPermutations(tokens, config, configured, writer);
-    const entries = listed.filter(({ selector }) => hasSelector(selector));
+    const entries = getDeclaredPermutations(tokens, config, configured, writer);
     const permutations = [...new Set(entries.map(({ permutation }) => permutation))];
     const declarations = permutations.map((permutation) => writer.getDeclarations(permutation));
 
@@ -93,7 +91,6 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
         diagnostics: [
             ...tokens.diagnostics,
             ...deprecated,
-            ...findEmptySelectors(listed),
             ...findDefaultsNotFirst(entries),
             ...locateProblems(tokens, [
                 ...findTextZoomProblems(
@@ -146,18 +143,6 @@ function findDefaultsNotFirst(toWrite: DeclaredPermutation[]): AnyDiagnostic[] {
         const after = formatSelector(first.selector);
         return [createDiagnostic("default-not-first", { file, selector, after })];
     });
-}
-
-function hasSelector(selector: string | readonly string[]): boolean {
-    return [selector].flat().some((each) => each.trim() !== "");
-}
-
-function findEmptySelectors(listed: DeclaredPermutation[]): AnyDiagnostic[] {
-    return listed
-        .filter(({ selector }) => !hasSelector(selector))
-        .map(({ permutation }) =>
-            createDiagnostic("selector-empty", { permutation: permutation.label }),
-        );
 }
 
 function formatSelector(selector: string | readonly string[]): string {

@@ -1,16 +1,16 @@
 import type { ChooseInputs, ReadOptions } from "@sugarcube-sh/dtcg";
 import type { InternalConfig } from "../types/config.js";
-import { listInputs } from "./combinations.js";
+import { listPermutations } from "./combinations.js";
 import { fluidValidator } from "./fluid.js";
 import { scaleGenerator } from "./scale/generator.js";
 
 /**
  * Builds the options for reading design tokens from the config.
  *
- * @param config - The config with its defaults.
- *
  * With `variables.permutations`, it reads the permutations they list, each `"*"` standing for
  * every context of its modifier. Without, it reads each context on its own.
+ *
+ * @param config - The config with its defaults.
  *
  * @example
  * // With permutations: [{ input: { mode: "*" }, selector: '[data-mode="{mode}"]' }]
@@ -19,7 +19,8 @@ import { scaleGenerator } from "./scale/generator.js";
  */
 export function createReadOptions(config: InternalConfig): ReadOptions {
     const listed = config.variables.permutations ?? [];
-    const chooseInputs: ChooseInputs = (resolver) => listInputs(listed, resolver);
+    const chooseInputs: ChooseInputs = (resolver) =>
+        listPermutations(listed, resolver).map(({ input }) => input);
     return {
         inputs: listed.length > 0 ? chooseInputs : "each-context",
         generators: [scaleGenerator],

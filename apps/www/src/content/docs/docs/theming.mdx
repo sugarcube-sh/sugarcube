@@ -185,6 +185,29 @@ Output:
 }
 ```
 
+### Every context at once
+
+To write a block for every context of a modifier, use `"*"`. The modifier's name in braces is replaced with each context's name:
+
+```ts
+permutations: [
+  { input: {}, selector: ":root" },
+  { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
+]
+```
+
+With themes `light` and `dark`, that's the same as:
+
+```ts
+permutations: [
+  { input: {}, selector: ":root" },
+  { input: { theme: "light" }, selector: '[data-theme="light"]' },
+  { input: { theme: "dark" }, selector: '[data-theme="dark"]' },
+]
+```
+
+Add a theme to your resolver, and it gets a block without a change to your config. The braces work in `selector`, `atRule` and `path`.
+
 ### Using --input from the CLI
 
 The `--input` flag is equivalent to defining a single permutation. Use it for one-off builds:
@@ -257,7 +280,7 @@ In HTML, set a data attribute for each active context:
   <!-- gets --color-primary: blue from brand, --color-surface: #1a1a1a from theme -->
 ```
 
-This works because the modifiers are **orthogonal** — they override different tokens, so there's no conflict. The DTCG spec [recommends this approach](https://www.designtokens.org/TR/2025.10/resolver/#orthogonality).
+This works because the modifiers are **orthogonal**: they override different tokens, so there's no conflict. The DTCG spec [recommends this approach](https://www.designtokens.org/TR/2025.10/resolver/#orthogonality). To nest them any way you like, one modifier's tokens also can't refer to a token the other changes. See [Nesting themes and brands](#nesting-themes-and-brands).
 
 To use other selectors, list a permutation for each context in your config, as in [Custom selectors](#custom-selectors-the-permutations-api), in the resolver's order:
 
@@ -436,6 +459,17 @@ sugarcube generate --utilities-only
 
 Each file is complete, so load one per page. If you load a brand's file on top of a file with a dark mode, it can set dark's colors back to light. To combine brands with dark mode, leave out `path` and keep them in one file, with the default block on `:root` or `html`.
 
+To write a file for every brand, each with its own dark theme, use `"*"`:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: { brand: "*" }, selector: ":root", path: "dist/{brand}.css" },
+    { input: { brand: "*", theme: "dark" }, selector: '[data-theme="dark"]', path: "dist/{brand}.css" },
+  ]
+}
+```
+
 ### Resolution order
 
 Modifiers in `resolutionOrder` are applied in sequence. Later entries override earlier ones:
@@ -515,6 +549,8 @@ With both on one element, `<html data-brand="ocean" data-theme="dark">`, the sur
 
 The other way round, a dark section inside an Ocean one, works as it is.
 
+If you'd rather not think about nesting, [write a block for each pair](#a-block-for-each-pair) instead.
+
 To switch back to the default inside another theme, such as a light section on a dark page, list a block for it in your config: `{ input: { theme: "light" }, selector: '[data-theme="light"]' }`.
 
 It's harder when a theme and a brand both change the same token. Say `dark.json` and `ocean.json` both set `color.surface`. Then two rules apply:
@@ -523,6 +559,50 @@ It's harder when a theme and a brand both change the same token. Say `dark.json`
 - **Nesting a brand inside a brand, or a theme inside a theme, needs the inner one to set the token itself.** If `forest.json` doesn't set `color.surface`, a forest card inside an ocean section keeps ocean's surface.
 
 You can avoid both rules by keeping each token to one modifier, as the DTCG spec recommends. See [When modifiers aren't orthogonal](#when-modifiers-arent-orthogonal).
+
+#### A block for each pair
+
+When a value depends on both the brand and the theme, you can write a block for each pair. Give both modifiers as `"*"`:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    { input: { brand: "*", theme: "*" }, selector: '[data-theme="{brand}-{theme}"]' },
+  ]
+}
+```
+
+With the tokens from [A brand's own values in one theme](#a-brands-own-values-in-one-theme), the output has, among the rest:
+
+```css
+[data-theme="default-dark"] {
+  --color-surface-dark: #1a1a1a;
+  --color-surface: var(--color-surface-dark);
+}
+
+[data-theme="ocean-dark"] {
+  --color-surface-dark: #0c2d3f;
+  --color-surface: var(--color-surface-dark);
+}
+```
+
+Each block has every value the brand or the theme changes, so it's right wherever you put it:
+
+```html
+<div data-theme="default-dark">
+  <div data-theme="ocean-dark">…</div>  <!-- #0c2d3f -->
+</div>
+```
+
+There are two costs:
+
+- **Your HTML names the pair.** To switch the page to dark, you change every `data-theme` on it, not only the one on `<html>`.
+- **Pairs multiply.** Five brands and two themes make ten blocks.
+
+If your brands and themes don't change or refer to each other's tokens, you don't need this. Keep a block for each, and nest them freely.
+
+This approach is based on Donnie D'Amato's [Mise en Mode](https://mode.place), where every part of a page names the finished look it wants.
 
 ---
 

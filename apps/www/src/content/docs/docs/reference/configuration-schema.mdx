@@ -265,6 +265,17 @@ List the default first; sugarcube warns when it isn't. A modifier or context you
   When no permutations are defined, sugarcube auto-generates them from your resolver's modifiers — defaults go to `:root`, non-defaults get `[data-{modifier}="{context}"]` selectors. Define explicit permutations when you need custom selectors, media queries, or per-brand output files.
 </SiteAside>
 
+Use `"*"` for every context of a modifier. The modifier's name in braces is replaced with each context's name, in `selector`, `atRule` and `path`:
+
+```ts
+permutations: [
+  { input: {}, selector: ":root" },
+  { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
+]
+```
+
+With more than one `"*"`, you get a block for every combination. Each `"*"` has to be named in braces somewhere, and each name in braces has to be in `input`. Otherwise it's an error.
+
 Permutations can target different output files:
 
 ```ts

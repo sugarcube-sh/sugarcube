@@ -238,7 +238,34 @@ it("says a selector, at-rule or path names a modifier its input doesn't give", (
     ]);
 });
 
-it("takes a selector that is a function of the input", () => {
+it("says a `*` is named nowhere, since its blocks would overwrite each other", () => {
+    expect(
+        mistakesIn({
+            variables: {
+                permutations: [
+                    { input: { brand: "*", mode: "*" }, selector: ".{mode}" },
+                    { input: { brand: "*" }, selector: ":root", path: "{brand}.css" },
+                    {
+                        input: { brand: "*" },
+                        selector: ".x",
+                        atRule: "@container style(--b: {brand})",
+                    },
+                    { input: { brand: "*" }, selector: [".x", ".{brand}"] },
+                ],
+            },
+        }),
+    ).toEqual([
+        '`variables.permutations.0.input.brand` is "*", but `{brand}` isn\'t in `selector`, `atRule` or `path`',
+    ]);
+});
+
+it("says a selector with only spaces is empty", () => {
+    expect(
+        mistakesIn({ variables: { permutations: [{ input: {}, selector: [":root", " "] }] } }),
+    ).toEqual(["`variables.permutations.0.selector.1` is empty"]);
+});
+
+it("doesn't take a function as a selector", () => {
     expect(
         mistakesIn({
             variables: {
@@ -250,7 +277,7 @@ it("takes a selector that is a function of the input", () => {
                 ],
             },
         }),
-    ).toEqual([]);
+    ).toEqual(["`variables.permutations.0.selector` must be a string or an array, not a function"]);
 });
 
 it("says a list of selectors with nothing in it lists no selectors", () => {

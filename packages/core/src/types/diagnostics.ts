@@ -44,6 +44,7 @@ export type ConfigIssue =
     | { reason: "empty"; setting: string }
     | { reason: "no-selectors"; setting: string }
     | { reason: "not-in-input"; setting: string; modifier: string }
+    | { reason: "not-named"; setting: string; modifier: string }
     | { reason: "empty-source"; setting: string }
     | {
           reason: "wrong-form";
@@ -60,7 +61,6 @@ export interface SugarcubeDiagnosticDetailByKind {
     "no-tokens": Record<string, never>;
     "default-required": { modifiers: string[] };
     "default-not-first": { file: string; selector: string; after: string };
-    "selector-empty": { permutation: string };
     "fluid-text-zoom": { from: number; to: number };
     "option-renamed": { from: string; to: string };
     "option-deprecated": { option: string } & Partial<UtilityEntry>;
