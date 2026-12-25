@@ -1,5 +1,13 @@
 # @sugarcube-sh/dtcg-vite
 
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [769b936]
+- Updated dependencies [788608f]
+  - @sugarcube-sh/dtcg@0.1.1
+
 ## 0.0.1
 
 ### Patch Changes
