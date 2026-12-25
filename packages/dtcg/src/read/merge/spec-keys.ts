@@ -62,3 +62,7 @@ export function isSpecKey(key: string): boolean {
 export function isTokenKey(key: string): boolean {
     return TOKEN_KEYS.has(key);
 }
+
+export function isMemberName(key: string): boolean {
+    return !key.startsWith("$") || key === "$root";
+}

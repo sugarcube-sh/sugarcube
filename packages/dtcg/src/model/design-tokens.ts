@@ -17,7 +17,7 @@ import {
 import type { Resolver } from "./resolver.js";
 import type { Source } from "./source.js";
 import type { Token } from "./token.js";
-import { Changes, diffGroup, diffToken, pairByPath } from "../lookup/changes-since.js";
+import { findChanges } from "../lookup/changes-since.js";
 import { createDiagnosticFilter } from "../lookup/diagnostics.js";
 import { getSpan, SPAN_OF } from "../lookup/editor.js";
 import { findJsonPath } from "../lookup/json-path.js";
@@ -256,6 +256,10 @@ export interface DesignTokens {
      * A token is compared by what it says, not what it resolves to. So changing `color.blue.500` is
      * one change, not one for every token that refers to it.
      *
+     * It also finds changes to how the files write tokens, even when no value changes: the order a
+     * file writes a group in, and which files write a token or group. Whitespace, comments and the
+     * order of a token or group's own properties don't count.
+     *
      * @param before - An earlier read, such as the tokens before
      * {@link DesignTokens.reread | reread}.
      * @param options - `moves`, the {@link Move}s the edits made, in order.
@@ -264,6 +268,10 @@ export interface DesignTokens {
      * // color.blue.500 has a new value in color.json
      * tokens.reread({ "color.json": text }).getChangesSince(tokens).map((change) => change.path)
      * // => ["color.blue.500"]
+     *
+     * @example
+     * // Only changes to what tokens and groups mean, not to how a file writes them
+     * tokens.getChangesSince(before).filter((change) => !("file" in change))
      */
     getChangesSince(before: DesignTokens, options?: { moves?: readonly Move[] }): readonly Change[];
     /**
@@ -455,19 +463,7 @@ class DesignTokensObject {
     }
 
     getChangesSince(before: DesignTokens, options?: { moves?: Move[] }): Change[] {
-        const moves = options?.moves ?? [];
-        const changes = new Changes();
-        for (const now of this.#self.permutations) {
-            const was = findPermutation(before, now.input);
-            if ("reason" in was) continue;
-            for (const pair of pairByPath(was.groups, now.groups, moves)) {
-                if (pair.before !== pair.after) changes.add(diffGroup(pair, moves), now);
-            }
-            for (const pair of pairByPath(was.tokens, now.tokens, moves)) {
-                if (pair.before !== pair.after) changes.add(diffToken(pair, moves), now);
-            }
-        }
-        return changes.list(this.#self.permutations);
+        return findChanges(before, this.#self, options?.moves ?? []);
     }
 
     getText(file: string): string | undefined {

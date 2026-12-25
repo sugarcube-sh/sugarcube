@@ -18,6 +18,7 @@ export type {
     CubicBezierValue,
     CurlyBraceReference,
     Definition,
+    DefinitionChange,
     DefinitionInPermutations,
     DesignTokens,
     Diagnostic,

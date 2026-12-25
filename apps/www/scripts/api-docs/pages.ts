@@ -152,12 +152,19 @@ export const PAGES: readonly PageConfig[] = [
         slug: "changes",
         title: "Changes",
         overview:
-            "What {@link DesignTokens.getChangesSince} returns: each token and group added, removed, changed or renamed between two reads.",
+            "What {@link DesignTokens.getChangesSince} returns: each token and group added, removed, changed or renamed between two reads, and each change to how a file writes them.",
         description: "What changed between two reads.",
         sections: [
             {
                 title: "Changes",
-                names: ["Change", "TokenChange", "GroupChange", "TokenProperty", "GroupProperty"],
+                names: [
+                    "Change",
+                    "TokenChange",
+                    "GroupChange",
+                    "DefinitionChange",
+                    "TokenProperty",
+                    "GroupProperty",
+                ],
             },
             { title: "Moves", names: ["Move"] },
         ],

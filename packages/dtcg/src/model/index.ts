@@ -104,6 +104,7 @@ export type {
     Change,
     TokenChange,
     GroupChange,
+    DefinitionChange,
 } from "./change.js";
 export type { JsonObject, JsonValue } from "./json.js";
 export type {

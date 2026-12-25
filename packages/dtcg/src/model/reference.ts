@@ -5,7 +5,7 @@ import type { JsonPath, Span } from "./location.js";
 import type { Permutations } from "./permutations.js";
 import type { Token } from "./token.js";
 import type { Occurrence } from "../read/build/occurrence.js";
-import { applyMovesToReference } from "../values/references.js";
+import { applyMovesToReference, writeReference } from "../values/references.js";
 
 /**
  * A curly brace reference, such as `"{color.primary}"`.
@@ -341,6 +341,5 @@ function rewriteReference(
     isBarePointer: boolean,
 ): JsonValue {
     const now = applyMovesToReference(parsed, moves);
-    if (now.syntax === "curly-brace") return `{${now.path}}`;
-    return isBarePointer ? now.pointer : { $ref: now.pointer };
+    return isBarePointer && now.syntax === "json-pointer" ? now.pointer : writeReference(now);
 }

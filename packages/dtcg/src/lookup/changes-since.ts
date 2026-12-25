@@ -1,48 +1,39 @@
 import type { Change, GroupProperty, Move, TokenProperty } from "../model/change.js";
 import type { LocalGroup, LocalProperties } from "../model/definition.js";
+import type { DesignTokens } from "../model/design-tokens.js";
 import type { Group } from "../model/group.js";
-import type { JsonPath } from "../model/location.js";
-import type { JsonValue } from "../model/json.js";
 import type { Permutation } from "../model/permutation.js";
 import { type Permutations, makePermutations } from "../model/permutations.js";
 import type { Token } from "../model/token.js";
 import { tokenPath } from "../path.js";
 import { isJsonObject } from "../values/json.js";
-import { isReference, applyMovesToReference } from "../values/references.js";
+import {
+    applyMovesToReference,
+    applyMovesToWrittenValue,
+    isReference,
+} from "../values/references.js";
 import { isEqualJson, hasEquivalentValue } from "../values/same-value.js";
+import { DefinitionChanges } from "./definition-changes.js";
+import { type Pair, findDifferentPairs, isGroupPair } from "./pairs.js";
 
-type Pair<T> =
-    | { before: T; after: T }
-    | { before: T; after: undefined }
-    | { before: undefined; after: T };
-
-type ChangeEntry = Change extends infer C
+export type ChangeEntry = Change extends infer C
     ? C extends Change
         ? Omit<C, "permutations">
         : never
     : never;
 
-export function pairByPath<T extends Token | Group>(
-    earlier: readonly T[],
-    later: readonly T[],
-    moves: Move[],
-): Pair<T>[] {
-    const byPath = new Map<string, T>();
-    for (const each of earlier) {
-        const path = tokenPath.applyMoves(each.path, moves);
-        if (path !== each.path || !byPath.has(path)) byPath.set(path, each);
+export function findChanges(before: DesignTokens, after: DesignTokens, moves: Move[]): Change[] {
+    const changes = new Changes();
+    const definitionChanges = new DefinitionChanges(before, after, moves);
+    for (const { pair, permutations } of findDifferentPairs(before, after, moves)) {
+        const change = isGroupPair(pair) ? diffGroup(pair, moves) : diffToken(pair, moves);
+        if (change) changes.add({ change }, permutations);
+        for (const found of definitionChanges.find(pair, change)) changes.add(found, permutations);
     }
-    const unmatched = new Set(earlier);
-    const pairs = later.map((after): Pair<T> => {
-        const before = byPath.get(after.path);
-        if (!before) return { before: undefined, after };
-        unmatched.delete(before);
-        return { before, after };
-    });
-    return [...pairs, ...[...unmatched].map((before) => ({ before, after: undefined }))];
+    return changes.list(after.permutations);
 }
 
-export function diffGroup({ before, after }: Pair<Group>, moves: Move[]): ChangeEntry | undefined {
+function diffGroup({ before, after }: Pair<Group>, moves: Move[]): ChangeEntry | undefined {
     const extendedFrom = (after ?? before)?.extendedFrom;
     const flags = extendedFrom ? { extendedFrom } : {};
     if (!before)
@@ -60,7 +51,7 @@ export function diffGroup({ before, after }: Pair<Group>, moves: Move[]): Change
     return { kind: "group-changed", path, properties, ...snapshots };
 }
 
-export function diffToken({ before, after }: Pair<Token>, moves: Move[]): ChangeEntry | undefined {
+function diffToken({ before, after }: Pair<Token>, moves: Move[]): ChangeEntry | undefined {
     const { generatedFrom, extendedFrom } = after ?? before ?? {};
     const flags = {
         ...(generatedFrom && { generatedFrom }),
@@ -136,30 +127,39 @@ function getDeclaredDeprecation(token: Token): LocalProperties["deprecated"] {
     return token.generatedFrom ? token.deprecated : token.winningDefinition.local.deprecated;
 }
 
-export class Changes {
-    readonly #entries: { change: ChangeEntry; permutations: Permutation[] }[] = [];
-    readonly #byKey = new Map<string, { change: ChangeEntry; permutations: Permutation[] }[]>();
+export interface FoundChange {
+    change: ChangeEntry;
+    alreadyShown?: boolean;
+}
 
-    add(change: ChangeEntry | undefined, permutation: Permutation): void {
-        if (!change) return;
+class Changes {
+    readonly #entries: (FoundChange & { permutations: Permutation[] })[] = [];
+    readonly #byKey = new Map<string, (FoundChange & { permutations: Permutation[] })[]>();
+
+    add({ change, alreadyShown }: FoundChange, permutations: readonly Permutation[]): void {
         const key = `${change.kind} ${change.path ?? ""} ${"from" in change ? change.from : ""}`;
         const earlier = this.#byKey.get(key) ?? [];
         const same = earlier.find((each) => isEqualJson(each.change, change));
         if (same) {
-            same.permutations.push(permutation);
+            same.permutations.push(...permutations);
+            same.alreadyShown ||= alreadyShown;
             return;
         }
-        const entry = { change, permutations: [permutation] };
+        const entry = { change, alreadyShown, permutations: [...permutations] };
         earlier.push(entry);
         this.#byKey.set(key, earlier);
         this.#entries.push(entry);
     }
 
     list(all: Permutations): Change[] {
-        return this.#entries.map(
-            ({ change, permutations }) =>
-                ({ ...change, permutations: makePermutations(permutations, all) }) as Change,
-        );
+        return this.#entries
+            .filter(({ alreadyShown }) => !alreadyShown)
+            .map(
+                ({ change, permutations }) =>
+                    Object.assign(change, {
+                        permutations: makePermutations(permutations, all),
+                    }) as Change,
+            );
     }
 }
 
@@ -167,32 +167,15 @@ function isSameValue(before: Token, after: Token, moves: Move[]): boolean {
     if (before.parsedValue === undefined || after.parsedValue === undefined) {
         return (
             before.parsedValue === after.parsedValue &&
-            isEqualJson(
-                getWrittenValueAfterMoves(before, moves),
-                after.winningDefinition.local.value,
-            )
+            isEqualJson(getWrittenValue(before, moves), after.winningDefinition.local.value)
         );
     }
     return hasEquivalentValue(applyMovesToValue(before.parsedValue, moves), after.parsedValue);
 }
 
-function getWrittenValueAfterMoves(token: Token, moves: Move[]): unknown {
-    let value: unknown = token.winningDefinition.local.value;
-    for (const reference of token.references) {
-        value = replaceAtPath(value, reference.ownerProperty ?? [], reference.applyMoves(moves));
-    }
-    return value;
-}
-
-function replaceAtPath(value: unknown, [step, ...rest]: JsonPath, replacement: JsonValue): unknown {
-    if (step === undefined) return replacement;
-    if (Array.isArray(value)) {
-        return value.map((each, index) =>
-            index === step ? replaceAtPath(each, rest, replacement) : each,
-        );
-    }
-    if (!isJsonObject(value)) return value;
-    return { ...value, [step]: replaceAtPath(value[step], rest, replacement) };
+function getWrittenValue(token: Token, moves: Move[]): unknown {
+    const { value } = token.winningDefinition.local;
+    return value === undefined ? undefined : applyMovesToWrittenValue(value, moves);
 }
 
 function applyMovesToValue(value: unknown, moves: Move[]): unknown {
