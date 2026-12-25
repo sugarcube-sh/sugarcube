@@ -102,6 +102,11 @@ describe("getCSSBlocks", () => {
             expect(reachedBy({ selector: ":root" }, { selector: ".theme" })).toBe(true);
         });
 
+        it("is reached by html, the same element as :root", () => {
+            expect(reachedBy({ selector: "html" }, { selector: ".theme" })).toBe(true);
+            expect(reachedBy({ selector: "html.light" }, { selector: ".theme" })).toBe(false);
+        });
+
         it("is reached by a block naming every selector it has", () => {
             expect(reachedBy({ selector: [".a", ".b"] }, { selector: ".a" })).toBe(true);
             expect(reachedBy({ selector: ".a" }, { selector: [".a", ".b"] })).toBe(false);
@@ -214,6 +219,18 @@ describe("getCSSBlocks, the modifiers a block's input names", () => {
                 rootBlock,
                 darkBlock,
                 block({ [modifier]: "b" }, '[data-brand="b"]'),
+            ]);
+            expect(written(brand)).toStrictEqual([
+                "--primary: #ff0000",
+                "--button: var(--primary)",
+            ]);
+        });
+
+        it("leaves the background to dark when the base is on html, so a brand on a dark page stays dark", () => {
+            const [, , brand] = getCSSBlocks(brands, [
+                block({}, "html"),
+                darkBlock,
+                block({ brand: "b" }, '[data-brand="b"]'),
             ]);
             expect(written(brand)).toStrictEqual([
                 "--primary: #ff0000",

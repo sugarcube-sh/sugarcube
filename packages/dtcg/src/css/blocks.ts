@@ -210,7 +210,10 @@ function needsSupports(
 function covers(earlier: CSSBlockInput, later: CSSBlockInput): boolean {
     const reach = [earlier.selector].flat();
     const target = [later.selector].flat();
-    const everyElement = reach.includes(":root") || target.every((each) => reach.includes(each));
+    const everyElement =
+        reach.includes(":root") ||
+        reach.includes("html") ||
+        target.every((each) => reach.includes(each));
     return everyElement && coversAtRules(earlier.atRules ?? [], later.atRules ?? []);
 }
 
