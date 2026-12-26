@@ -243,6 +243,10 @@ variables: {
 }
 ```
 
+<SiteAside type="caution">
+  `path` only works with the CLI. The Vite plugin ignores it and puts every block in one stylesheet, so `forest` would override `ocean` here. With Vite, give each brand its own selector instead, such as `[data-brand="ocean"]`.
+</SiteAside>
+
 Or from the CLI:
 
 ```bash frame="none"
