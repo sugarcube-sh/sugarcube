@@ -8,8 +8,9 @@ export interface ReadOptions extends ParseOptions {
      * Which permutations to build.
      *
      * `"all"` builds every combination of contexts. `"each-context"` builds each context once, with
-     * the other modifiers at their defaults. An array builds the permutations its inputs name. An
-     * input that doesn't fit the resolver is reported, and not built.
+     * the other modifiers at their defaults. An array builds the permutations its inputs name,
+     * where `"*"` stands for every context of a modifier. An input that doesn't fit the resolver is
+     * reported, and not built.
      *
      * @default "all"
      *
@@ -17,6 +18,12 @@ export interface ReadOptions extends ParseOptions {
      * // Only dark
      * (await read("tokens.resolver.json", { inputs: [{ mode: "dark" }] })).permutations.label
      * // => "mode: dark"
+     *
+     * @example
+     * // Every mode, in the bold brand
+     * const inputs = [{ mode: "*", brand: "bold" }];
+     * (await read("tokens.resolver.json", { inputs })).permutations.inputs
+     * // => [{ mode: "light", brand: "bold" }, { mode: "dark", brand: "bold" }]
      */
     inputs?: readonly Input[] | "all" | "each-context";
     /**

@@ -43,6 +43,8 @@ export type ConfigIssue =
     | { reason: "unknown"; setting: string }
     | { reason: "empty"; setting: string }
     | { reason: "no-selectors"; setting: string }
+    | { reason: "not-in-input"; setting: string; modifier: string }
+    | { reason: "not-named"; setting: string; modifier: string }
     | { reason: "empty-source"; setting: string }
     | {
           reason: "wrong-form";

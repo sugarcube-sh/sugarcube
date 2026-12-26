@@ -220,6 +220,66 @@ it("says a setting that must say something is empty", () => {
     ]);
 });
 
+it("says a selector, at-rule or path names a modifier its input doesn't give", () => {
+    expect(
+        mistakesIn({
+            variables: {
+                permutations: [
+                    { input: { brand: "*" }, selector: '[data-mode="{brand}-{mode}"]' },
+                    { input: { brand: "*" }, selector: ".x", atRule: "@container style(--m: {m})" },
+                    { input: { brand: "*" }, selector: ".x", path: "{theme}.css" },
+                ],
+            },
+        }),
+    ).toEqual([
+        "`variables.permutations.0.selector` names `{mode}`, which `input` doesn't give",
+        "`variables.permutations.1.atRule` names `{m}`, which `input` doesn't give",
+        "`variables.permutations.2.path` names `{theme}`, which `input` doesn't give",
+    ]);
+});
+
+it("says a `*` is named nowhere, since its blocks would overwrite each other", () => {
+    expect(
+        mistakesIn({
+            variables: {
+                permutations: [
+                    { input: { brand: "*", mode: "*" }, selector: ".{mode}" },
+                    { input: { brand: "*" }, selector: ":root", path: "{brand}.css" },
+                    {
+                        input: { brand: "*" },
+                        selector: ".x",
+                        atRule: "@container style(--b: {brand})",
+                    },
+                    { input: { brand: "*" }, selector: [".x", ".{brand}"] },
+                ],
+            },
+        }),
+    ).toEqual([
+        '`variables.permutations.0.input.brand` is "*", but `{brand}` isn\'t in `selector`, `atRule` or `path`',
+    ]);
+});
+
+it("says a selector with only spaces is empty", () => {
+    expect(
+        mistakesIn({ variables: { permutations: [{ input: {}, selector: [":root", " "] }] } }),
+    ).toEqual(["`variables.permutations.0.selector.1` is empty"]);
+});
+
+it("doesn't take a function as a selector", () => {
+    expect(
+        mistakesIn({
+            variables: {
+                permutations: [
+                    {
+                        input: { brand: "*" },
+                        selector: ({ brand }: Record<string, string>) => `.${brand}`,
+                    },
+                ],
+            },
+        }),
+    ).toEqual(["`variables.permutations.0.selector` must be a string or an array, not a function"]);
+});
+
 it("says a list of selectors with nothing in it lists no selectors", () => {
     expect(mistakesIn({ variables: { permutations: [{ input: {}, selector: [] }] } })).toEqual([
         "`variables.permutations.0.selector` lists no selectors",

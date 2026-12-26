@@ -185,6 +185,31 @@ Output:
 }
 ```
 
+### Every context at once
+
+Listing a block for each context by hand gets tedious when you have a lot of them, and it's easy to forget one when you add a theme later.
+
+Use `"*"` to cover them all in one line. In the selector, put your modifier's name in braces, and sugarcube fills in each context's name. Here the modifier is called `theme`:
+
+```ts
+permutations: [
+  { input: {}, selector: ":root" },
+  { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
+]
+```
+
+With themes `light` and `dark`, that's the same as:
+
+```ts
+permutations: [
+  { input: {}, selector: ":root" },
+  { input: { theme: "light" }, selector: '[data-theme="light"]' },
+  { input: { theme: "dark" }, selector: '[data-theme="dark"]' },
+]
+```
+
+When you add a theme to your resolver, it gets a block without a change to your config. The braces work in `selector`, `atRule` and `path`, with the name of any modifier in that `input`. For a modifier called `brand`, write `{brand}`.
+
 ### Using --input from the CLI
 
 The `--input` flag is equivalent to defining a single permutation. Use it for one-off builds:
@@ -203,11 +228,136 @@ sugarcube generate --input brand=ocean --variables dist/ocean.css --variables-on
   When `--input` is used alongside a config that defines `permutations`, the config permutations are ignored. The `--input` flag always takes priority.
 </SiteAside>
 
-## Advanced: multiple modifiers and brands
+### Separate files
 
-### Multiple modifiers
+By default, every block goes in one file. Use `path` to write a block to a file of its own.
 
-A resolver can have more than one modifier. A common example is **brand** (palette colors) and **theme** (light/dark surfaces). These are separate concerns that don't overlap:
+Say you run the same product for several customers, and your resolver has a `brand` modifier with a context for each of them. A customer's site never shows another brand, so it doesn't need the CSS for the others:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: { brand: "ocean" }, selector: ":root", path: "dist/ocean.css" },
+    { input: { brand: "forest" }, selector: ":root", path: "dist/forest.css" },
+  ]
+}
+```
+
+Or from the CLI:
+
+```bash frame="none"
+sugarcube generate --input brand=ocean --variables dist/ocean.css --variables-only
+sugarcube generate --input brand=forest --variables dist/forest.css --variables-only
+sugarcube generate --utilities-only
+```
+
+Each site then loads its own file, and you don't need `data-brand` in your HTML:
+
+```html
+<link rel="stylesheet" href="/ocean.css">
+```
+
+Load only one of these files on a page, because each one sets every variable.
+
+If you have dark mode too, write it to the same file as its brand. With `"*"`, two lines cover every brand:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: { brand: "*" }, selector: ":root", path: "dist/{brand}.css" },
+    { input: { brand: "*", theme: "dark" }, selector: '[data-theme="dark"]', path: "dist/{brand}.css" },
+  ]
+}
+```
+
+## Theming nested elements
+
+Usually you set a theme on `<html>` and everything inside inherits it. But sometimes you want to theme just part of a page — a card, a sidebar, an embedded preview — by putting `data-theme` on a nested element instead of the root.
+
+That needs care when your tokens reference each other in a chain. CSS works out a `var()` where the variable is declared, and inherits the result, not the `var()` chain. So if `--button-background: var(--color-primary)` is declared only on `:root`, a nested element keeps `:root`'s button color, even when its theme changes `--color-primary`.
+
+sugarcube handles this for you: each block also declares again every variable that refers to something it changed, all the way down the chain, composite values included, such as a shadow whose color refers to a changed variable:
+
+```css
+:root {
+  --color-primary: var(--blue-600);
+  --button-background: var(--color-primary);
+}
+
+[data-theme="dark"] {
+  --color-primary: var(--blue-300);
+  --button-background: var(--color-primary);
+}
+```
+
+`--button-background` is declared again in the dark block, so it works out to the lighter blue on any element with `data-theme="dark"`.
+
+<SiteAside type="note">
+  This makes each block bigger. If your themes are only ever set on `<html>`, you can turn it off for smaller CSS:
+
+  ```ts title="sugarcube.config.ts"
+  export default defineConfig({
+    variables: {
+      redeclareDependents: false,
+    }
+  });
+  ```
+
+  Then the dark block above declares only `--color-primary`.
+</SiteAside>
+
+### Keeping part of a page light
+
+Say your site has a dark mode, but an email preview should always be light:
+
+```html
+<html data-theme="dark">
+  <section data-theme="light">Email preview</section>
+</html>
+```
+
+Without a config, sugarcube writes your resolver's default theme to `:root`, and a block for each of the others. So if your default is `light`, there's no `[data-theme="light"]` block, and the preview goes dark with the rest of the page.
+
+To get a block for every theme, whichever one is the default, use `"*"` in your config:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
+  ]
+}
+```
+
+The first line is for pages with no `data-theme`. The second lets you use any theme, anywhere on a page.
+
+If you also have brands, or any other modifier, see [Nesting brands and themes](#nesting-brands-and-themes).
+
+## Advanced: more than one modifier
+
+If you only have light and dark, you can stop here. Read on if you need more than that, such as a choice of brand, density or contrast. Each of those is its own modifier. The examples from here on use a brand and a theme, but any modifiers work the same way.
+
+### Which setup to use
+
+There are two ways to use a brand and a theme on the same page. Pick one, and you only need to read its section.
+
+**[Separate attributes](#separate-attributes).** Use this for most sites. You can switch the theme without touching the brand, and you don't need a config.
+
+```html
+<html data-brand="ocean" data-theme="dark">
+```
+
+**[One attribute for both](#one-attribute-for-both).** Use this when one page shows several brands, and their colors change with the theme. For example, a feed where each card has its own brand color, with a lighter shade in dark mode.
+
+```html
+<html data-theme="ocean-dark">
+```
+
+If each of your sites only ever shows one brand, your HTML doesn't need to name it at all. See [Separate files](#separate-files).
+
+### The resolver
+
+The examples all use this resolver, with a modifier for the brand and another for the theme:
 
 ```json title="tokens.resolver.json"
 {
@@ -241,7 +391,15 @@ A resolver can have more than one modifier. A common example is **brand** (palet
 }
 ```
 
-You don't need a config for this. Each context of each modifier gets its own block, in the resolver's order:
+### Separate attributes
+
+Each brand and each theme gets its own attribute:
+
+```html
+<html data-brand="ocean" data-theme="dark">
+```
+
+You don't need a config for this. Every brand and theme gets its own block:
 
 ```css
 :root { --color-primary: red; --color-surface: white; }
@@ -250,16 +408,9 @@ You don't need a config for this. Each context of each modifier gets its own blo
 [data-theme="dark"] { --color-surface: #1a1a1a; }
 ```
 
-In HTML, set a data attribute for each active context:
+This works because no color depends on both the brand and the theme. They change different tokens, which the DTCG spec calls **orthogonal** and [recommends](https://www.designtokens.org/TR/2025.10/resolver/#orthogonality).
 
-```html
-<html data-brand="ocean" data-theme="dark">
-  <!-- gets --color-primary: blue from brand, --color-surface: #1a1a1a from theme -->
-```
-
-This works because the modifiers are **orthogonal** — they override different tokens, so there's no conflict. The DTCG spec [recommends this approach](https://www.designtokens.org/TR/2025.10/resolver/#orthogonality).
-
-To use other selectors, list a permutation for each context in your config, as in [Custom selectors](#custom-selectors-the-permutations-api), in the resolver's order:
+To use other selectors, list the blocks in your config, as in [Custom selectors](#custom-selectors-the-permutations-api). Put them in the same order as your resolver, so brands come before themes here:
 
 ```ts title="sugarcube.config.ts"
 import { defineConfig } from "@sugarcube-sh/cli";
@@ -277,38 +428,40 @@ export default defineConfig({
 });
 ```
 
-### When modifiers aren't orthogonal
+<SiteAside type="caution">
+  Keep the default block on `:root` or `html`, and don't split these blocks into separate files with [`path`](#separate-files). Otherwise, each brand's block also includes the light surface, so a `.brand-ocean` section inside a `.dark` page turns light again.
+</SiteAside>
 
-The examples above work because brand and theme override different tokens — brand changes `color.primary`, theme changes `color.surface`. But what if Brand Ocean's dark surface needs to be a dark blue, while Brand Forest's dark surface is a dark green? Now both modifiers want to override `color.surface`, and the last one wins — you lose the brand-specific value.
+#### Brand colors in dark mode
 
-To give a brand its own value in one theme without the clash, see [A brand's own values in one theme](#a-brands-own-values-in-one-theme).
+Sometimes a color depends on both the brand and the theme. For example, Ocean's blue might look good in light mode but be too dark to read in dark mode, so you want a lighter blue there.
 
-### Keep the blocks in the resolver's order
-
-When two modifiers change the same token, the resolver says which wins: the one later in `resolutionOrder`. In CSS, the block written later wins, so the blocks must come in the same order. Without a config, they do. With `permutations` in your config, list them in the resolver's order: every `brand` block before every `theme` block here.
-
-Listed the other way round, the CSS disagrees with your tokens, and nothing warns you. Say `ocean.json` sets `color.surface` to a light blue, and `dark.json` sets it to `#1a1a1a`. The resolver says `brand: ocean` with `theme: dark` has the dark surface. But with the dark block written first, the CSS has, among the rest:
-
-```css
-[data-theme="dark"] { --color-surface: #1a1a1a; }
-[data-brand="ocean"] { --color-primary: #0000ff; --color-surface: #e0f0ff; }
-```
-
-`<html data-brand="ocean" data-theme="dark">` gets the light blue surface, because the brand block comes later.
-
-That's for a brand and a theme on the same element. When one is inside the other, see [Nesting themes and brands](#nesting-themes-and-brands).
-
-### A brand's own values in one theme
-
-When a brand needs its own value in dark mode only, such as Ocean's dark blue surface, give the base a value for each theme, and let each modifier change only its own:
+One way to do that is to give each brand its own palette, and let the theme choose the shade:
 
 ```json title="base.json"
 {
+  "palette": {
+    "$type": "color",
+    "brand": {
+      "300": { "$value": "#ffa8a8" },
+      "600": { "$value": "#e03131" }
+    }
+  },
   "color": {
     "$type": "color",
-    "surface-light": { "$value": "#ffffff" },
-    "surface-dark": { "$value": "#1a1a1a" },
-    "surface": { "$value": "{color.surface-light}" }
+    "primary": { "$value": "{palette.brand.600}" }
+  }
+}
+```
+
+```json title="ocean.json"
+{
+  "palette": {
+    "$type": "color",
+    "brand": {
+      "300": { "$value": "#74c0fc" },
+      "600": { "$value": "#1971c2" }
+    }
   }
 }
 ```
@@ -317,84 +470,56 @@ When a brand needs its own value in dark mode only, such as Ocean's dark blue su
 {
   "color": {
     "$type": "color",
-    "surface": { "$value": "{color.surface-dark}" }
+    "primary": { "$value": "{palette.brand.300}" }
   }
 }
 ```
 
-```json title="ocean.json"
-{
-  "color": {
-    "$type": "color",
-    "surface-dark": { "$value": "#0c2d3f" }
-  }
-}
-```
-
-Dark only chooses which surface to use. Ocean only says what its dark surface is. They change different tokens, so they no longer clash:
+You write `dark.json` once, and it works for every brand:
 
 ```css
 :root {
-  --color-surface-light: #ffffff;
-  --color-surface-dark: #1a1a1a;
-  --color-surface: var(--color-surface-light);
+  --palette-brand-300: #ffa8a8;
+  --palette-brand-600: #e03131;
+  --color-primary: var(--palette-brand-600);
 }
 
 [data-brand="ocean"] {
-  --color-surface-dark: #0c2d3f;
+  --palette-brand-300: #74c0fc;
+  --palette-brand-600: #1971c2;
+  --color-primary: var(--palette-brand-600);
 }
 
 [data-theme="dark"] {
-  --color-surface: var(--color-surface-dark);
+  --color-primary: var(--palette-brand-300);
 }
 ```
 
 ```html
-<html data-brand="ocean" data-theme="dark">  <!-- #0c2d3f -->
-<html data-theme="dark">                     <!-- #1a1a1a -->
+<html data-brand="ocean">                    <!-- #1971c2 -->
+<html data-brand="ocean" data-theme="dark">  <!-- #74c0fc -->
 ```
 
-Every brand uses the same `data-theme="dark"`, and a brand with no dark exceptions doesn't need to do anything. When you nest a brand inside a theme, see [Nesting themes and brands](#nesting-themes-and-brands).
+The primary color now depends on both the brand and the theme. That's fine when both are on the same element, as they are here. If you need to put a brand inside a theme, such as an Ocean card on a dark page, see [Nesting brands and themes](#nesting-brands-and-themes).
 
-### Composed contexts
+#### One brand's own dark mode
 
-If a brand's dark mode is so different that it's really a theme of its own, add composed contexts to the theme modifier for each brand-specific combination:
+Another way is to give a brand a dark theme of its own. This suits a brand that needs something in dark mode that the others don't. Say Ocean's dark surface is blue, where every other brand's is gray. Add a context to the theme modifier for it:
 
 ```json title="tokens.resolver.json"
 {
-  "version": "2025.10",
-  "resolutionOrder": [
-    {
-      "type": "set",
-      "name": "base",
-      "sources": [{ "$ref": "./base.json" }]
-    },
-    {
-      "type": "modifier",
-      "name": "brand",
-      "default": "default",
-      "contexts": {
-        "default": [],
-        "ocean": [{ "$ref": "./ocean.json" }],
-        "forest": [{ "$ref": "./forest.json" }]
-      }
-    },
-    {
-      "type": "modifier",
-      "name": "theme",
-      "default": "light",
-      "contexts": {
-        "light": [],
-        "dark": [{ "$ref": "./dark.json" }],
-        "dark-ocean": [{ "$ref": "./dark.json" }, { "$ref": "./dark-ocean.json" }],
-        "dark-forest": [{ "$ref": "./dark.json" }, { "$ref": "./dark-forest.json" }]
-      }
-    }
-  ]
+  "type": "modifier",
+  "name": "theme",
+  "default": "light",
+  "contexts": {
+    "light": [],
+    "dark": [{ "$ref": "./dark.json" }],
+    "dark-ocean": [{ "$ref": "./dark.json" }, { "$ref": "./dark-ocean.json" }]
+  }
 }
 ```
 
-The brand modifier stays separate — it handles brand colors. The theme modifier gets composed contexts for each brand that needs dark-mode-specific overrides. `dark.json` is shared across all of them, and `dark-ocean.json` only contains the exceptions:
+`dark-ocean` starts from the shared `dark.json`, so its own file only needs what's different:
 
 ```json title="dark-ocean.json"
 {
@@ -405,124 +530,112 @@ The brand modifier stays separate — it handles brand colors. The theme modifie
 }
 ```
 
-Each context gets its own block, such as `[data-theme="dark-ocean"]`. Set the brand and its composed theme together:
+Then use that theme with the brand:
 
 ```html
 <html data-brand="ocean" data-theme="dark-ocean">
 ```
 
-The number of theme contexts grows with the number of brand × mode combinations, but each override file stays small — only the tokens that actually differ from the generic dark mode.
+#### When a brand and a theme set the same token
 
-### Per-brand output files
+In the examples so far, each token is set by the brand or by the theme, never both. Keep it that way if you can.
 
-Instead of one CSS file with all brands, you can generate a separate file per brand. Use the `path` option:
+If `ocean.json` and `dark.json` both set `color.surface`, only one can win. It's the one listed later in your resolver, so here it's dark.
+
+If you list the blocks in your own config, put them in the same order as your resolver. In CSS, the later block wins, so with dark written first, Ocean wins instead:
+
+```css
+[data-theme="dark"] { --color-surface: #1a1a1a; }
+[data-brand="ocean"] { --color-surface: #e0f0ff; }
+```
+
+When one is inside the other, the inner one wins, whatever the order. If you need the resolver's answer everywhere, use [one attribute for both](#one-attribute-for-both).
+
+#### Nesting brands and themes
+
+Say a dark page has a card for the Ocean brand:
+
+```html
+<html data-theme="dark">
+  <article data-brand="ocean">…</article>
+</html>
+```
+
+**If no color depends on both, the card is right.** It has the dark surface from the page and Ocean's own primary color.
+
+**If a color does depend on both, the card is wrong.** With the tokens from [Brand colors in dark mode](#brand-colors-in-dark-mode), it gets `#1971c2`, Ocean's shade for light mode. Ocean's block can't tell that it's inside a dark page.
+
+There are two ways to fix it:
+
+**Repeat the theme on the card.** This is the quickest fix if you only have a few:
+
+```html
+<html data-theme="dark">
+  <article data-brand="ocean" data-theme="dark">…</article>  <!-- #74c0fc -->
+</html>
+```
+
+When the page changes theme, change it on the card too. If you forget the theme on a card, it goes back to the wrong shade.
+
+**Use [one attribute for both](#one-attribute-for-both).** This is better if you have a lot of them. Every card names its brand and theme together, so you can't leave one out.
+
+You only need this for a brand inside a theme. A theme inside a brand, such as a dark section on an Ocean page, already gets the right shade:
+
+```html
+<html data-brand="ocean">
+  <section data-theme="dark">…</section>  <!-- #74c0fc -->
+</html>
+```
+
+### One attribute for both
+
+Instead of setting the brand and the theme separately, you name the two together:
+
+```html
+<html data-theme="ocean-dark">
+```
+
+Each pair, such as Ocean in dark mode, has its own block of CSS. An element uses one block for both, so it doesn't matter which brand or theme it's inside. The idea comes from Donnie D'Amato's [Mise en Mode](https://mode.place), where every part of a page names the finished look it wants.
+
+sugarcube can write these blocks for you. In your config, set both modifiers to `"*"`, which means every brand with every theme:
 
 ```ts title="sugarcube.config.ts"
 variables: {
   permutations: [
-    { input: { brand: "ocean" }, selector: ":root", path: "dist/ocean.css" },
-    { input: { brand: "forest" }, selector: ":root", path: "dist/forest.css" },
+    { input: {}, selector: ":root" },
+    { input: { brand: "*", theme: "*" }, selector: '[data-theme="{brand}-{theme}"]' },
   ]
 }
 ```
 
-Or from the CLI:
-
-```bash frame="none"
-sugarcube generate --input brand=ocean --variables dist/ocean.css --variables-only
-sugarcube generate --input brand=forest --variables dist/forest.css --variables-only
-sugarcube generate --utilities-only
-```
-
-Each file is complete, so load one per page. If you load a brand's file on top of a file with a dark mode, it can set dark's colors back to light. To combine brands with dark mode, leave out `path` and keep them in one file, with the default block on `:root` or `html`.
-
-### Resolution order
-
-Modifiers in `resolutionOrder` are applied in sequence. Later entries override earlier ones:
-
-```json
-{
-  "resolutionOrder": [
-    { "type": "set", "name": "base", "sources": [...] },
-    { "type": "modifier", "name": "brand", ... },
-    { "type": "modifier", "name": "theme", ... }
-  ]
-}
-```
-
-If two modifiers override the same token, the one later in the array wins. Structure your resolver accordingly, and keep your CSS blocks in the same order (see [above](#keep-the-blocks-in-the-resolvers-order)).
-
-### Theming nested elements
-
-Usually you set a theme on `<html>` and everything inside inherits it. But sometimes you want to theme just part of a page — a card, a sidebar, an embedded preview — by putting `data-theme` on a nested element instead of the root.
-
-That needs care when your tokens reference each other in a chain. CSS works out a `var()` where the variable is declared, and inherits the result, not the `var()` chain. So if `--background-accent: var(--binding-accent)` is declared only on `:root`, a nested element keeps `:root`'s accent even when its theme repoints `--binding-accent`.
-
-sugarcube handles this for you: each block also declares again every variable that refers to something it changed, all the way down the chain, composite values included, such as a shadow whose color refers to a changed variable:
+With the tokens from [Brand colors in dark mode](#brand-colors-in-dark-mode), the output has, among the rest:
 
 ```css
-:root {
-  --binding-accent: var(--blue-600);
-  --background-accent: var(--binding-accent);
+[data-theme="default-dark"] {
+  --palette-brand-300: #ffa8a8;
+  --palette-brand-600: #e03131;
+  --color-primary: var(--palette-brand-300);
 }
 
-[data-theme="brand"] {
-  --binding-accent: var(--teal-600);
-  --background-accent: var(--binding-accent);
+[data-theme="ocean-dark"] {
+  --palette-brand-300: #74c0fc;
+  --palette-brand-600: #1971c2;
+  --color-primary: var(--palette-brand-300);
 }
 ```
 
-`--background-accent` is declared again in the brand block, so it works out to teal on any element with `data-theme="brand"`.
-
-<SiteAside type="note">
-  This makes each block bigger. If your themes are only ever set on `<html>`, you can turn it off for smaller CSS:
-
-  ```ts title="sugarcube.config.ts"
-  export default defineConfig({
-    variables: {
-      redeclareDependents: false,
-    }
-  });
-  ```
-
-  Then the brand block above declares only `--binding-accent`. It was called `propagateDependents` and was off by default; the old name still works, with a warning, until 1.0.
-</SiteAside>
-
-#### Nesting themes and brands
-
-If your themes and your brands change different tokens, and neither one's tokens refer to a token the other changes, you can nest them any way you like. Say themes only change `color.surface`, and brands only change `color.primary`:
+Each block has every value the brand or the theme changes, so it's right wherever you put it:
 
 ```html
-<div data-theme="dark">
-  <div data-brand="ocean">…</div>  <!-- dark surface, ocean's primary -->
-</div>
-
-<div data-brand="ocean">
-  <div data-brand="forest">…</div>  <!-- forest's primary -->
+<div data-theme="default-dark">
+  <div data-theme="ocean-dark">…</div>  <!-- #74c0fc -->
 </div>
 ```
 
-A token that refers to another modifier's token is the exception, as in [A brand's own values in one theme](#a-brands-own-values-in-one-theme), where dark points `color.surface` at `color.surface-dark` and Ocean sets its own `color.surface-dark`.
+There are two costs:
 
-With both on one element, `<html data-brand="ocean" data-theme="dark">`, the surface is Ocean's `#0c2d3f`. But an Ocean section inside a dark one keeps the shared dark, because CSS works out `var(--color-surface-dark)` on the dark element, before the section changes `--color-surface-dark`. Repeat the theme on the section, so it's worked out there:
-
-```html
-<div data-theme="dark">
-  <div data-brand="ocean">…</div>                    <!-- #1a1a1a -->
-  <div data-brand="ocean" data-theme="dark">…</div>  <!-- #0c2d3f -->
-</div>
-```
-
-The other way round, a dark section inside an Ocean one, works as it is.
-
-To switch back to the default inside another theme, such as a light section on a dark page, list a block for it in your config: `{ input: { theme: "light" }, selector: '[data-theme="light"]' }`.
-
-It's harder when a theme and a brand both change the same token. Say `dark.json` and `ocean.json` both set `color.surface`. Then two rules apply:
-
-- **Nest them in the order your resolver lists them.** In your resolver, the modifier listed later wins. On the page, the inner element wins. They only agree when the inner one is also the later one. So if `resolutionOrder` lists themes before brands, put brands inside themes, not themes inside brands.
-- **Nesting a brand inside a brand, or a theme inside a theme, needs the inner one to set the token itself.** If `forest.json` doesn't set `color.surface`, a forest card inside an ocean section keeps ocean's surface.
-
-You can avoid both rules by keeping each token to one modifier, as the DTCG spec recommends. See [When modifiers aren't orthogonal](#when-modifiers-arent-orthogonal).
+- **Your HTML names the pair.** To switch the page to dark, you change every `data-theme` on it, not only the one on `<html>`.
+- **Pairs multiply.** Five brands and two themes make ten blocks.
 
 ---
 

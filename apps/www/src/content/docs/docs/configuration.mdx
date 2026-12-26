@@ -312,7 +312,7 @@ Say body text is `16px` by default, grows to `24px` from `md` up, and `lg` doesn
 }
 ```
 
-When two modifiers change the same token, list their permutations in the resolver's order, so the CSS agrees with your tokens (see [Theming](/docs/theming#keep-the-blocks-in-the-resolvers-order)).
+When two modifiers change the same token, list their permutations in the resolver's order, so the CSS agrees with your tokens (see [Theming](/docs/theming#when-a-brand-and-a-theme-set-the-same-token)).
 
 Each block also declares again the variables that refer to what it changed, so a theme works on any element, not only `<html>`. If you only ever set themes on `<html>`, `redeclareDependents: false` gives smaller CSS (see [Theming nested elements](/docs/theming#theming-nested-elements)).
 

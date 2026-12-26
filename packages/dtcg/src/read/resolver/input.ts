@@ -31,7 +31,7 @@ export function checkInput(modifiers: Modifier[], raw: Record<string, unknown>):
     const provided = new Set<Modifier>();
 
     for (const [key, value] of Object.entries(raw)) {
-        const modifier = findByName(modifiers, key, ({ name }) => name);
+        const modifier = findByName(modifiers, key, modifierName);
         if (!modifier) {
             const valid = modifiers.map(({ name }) => name);
             problems.push({ reason: "unknown-modifier", modifier: key, valid });
@@ -83,4 +83,32 @@ export function findByName<T>(
         (candidate) => nameOf(candidate).toLowerCase() === wanted.toLowerCase(),
     );
     return folded.length === 1 ? folded[0] : undefined;
+}
+
+/** Lists the inputs one with `"*"` stands for, keeping each modifier's name as it's given. */
+export function expandInput<T extends Readonly<Record<string, unknown>>>(
+    modifiers: Modifier[],
+    input: T,
+): T[] {
+    const names = Object.keys(input).filter((name) => input[name] === "*");
+    const everyContext = modifiers.flatMap((modifier) => {
+        const name = names.find((each) => findByName(modifiers, each, modifierName) === modifier);
+        return name === undefined ? [] : [{ ...modifier, name }];
+    });
+    return combinations(everyContext, input);
+}
+
+export function combinations<T extends Readonly<Record<string, unknown>>>(
+    modifiers: Modifier[],
+    start: T,
+): T[] {
+    return modifiers.reduce<T[]>(
+        (inputs, { name, contexts }) =>
+            inputs.flatMap((input) => contexts.map((context) => ({ ...input, [name]: context }))),
+        [start],
+    );
+}
+
+function modifierName({ name }: Modifier): string {
+    return name;
 }

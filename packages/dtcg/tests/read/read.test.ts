@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+    type Input,
     type DesignTokens,
     EntryFileError,
     type ReadOptions,
@@ -537,6 +538,55 @@ describe("the combination limit", () => {
         );
         expect(tokens.permutations.map(({ input }) => input.m3)).toStrictEqual(["on"]);
         expect(tokens.diagnostics).toStrictEqual([]);
+    });
+
+    describe('an input with "*"', () => {
+        const themesAndBrands = JSON.stringify({
+            version: "2025.10",
+            modifiers: {
+                brand: { contexts: { plain: [], bold: [] }, default: "plain" },
+                theme: { contexts: { light: [], dark: [] }, default: "light" },
+            },
+            resolutionOrder: [{ $ref: "#/modifiers/theme" }, { $ref: "#/modifiers/brand" }],
+        });
+        const readInputs = (...inputs: Input[]) =>
+            readFromMemory({ files: { "tokens.resolver.json": themesAndBrands } }, { inputs });
+
+        it("builds every context of the modifier, and the rest as given", () => {
+            const tokens = readInputs({ theme: "*", brand: "bold" });
+            expect(tokens.permutations.inputs).toStrictEqual([
+                { theme: "light", brand: "bold" },
+                { theme: "dark", brand: "bold" },
+            ]);
+            expect(tokens.diagnostics).toStrictEqual([]);
+        });
+
+        it("builds every pair with two, in the resolver's order", () => {
+            expect(readInputs({ brand: "*", theme: "*" }).permutations.inputs).toStrictEqual([
+                { theme: "light", brand: "plain" },
+                { theme: "light", brand: "bold" },
+                { theme: "dark", brand: "plain" },
+                { theme: "dark", brand: "bold" },
+            ]);
+        });
+
+        it("reports a problem once, by its place in the list", () => {
+            const tokens = readInputs({}, { theme: "*", size: "large" }, { size: "*" });
+            expect(problems(tokens).map(({ detail }) => detail)).toMatchObject([
+                { input: 1, reason: "unknown-modifier", modifier: "size" },
+                { input: 2, reason: "unknown-modifier", modifier: "size" },
+            ]);
+        });
+
+        it("lists the inputs it stands for, with each name as it was given", () => {
+            const tokens = readInputs({ theme: "*" });
+            expect(tokens.expandInput({ Theme: "*", brand: "bold" })).toStrictEqual([
+                { Theme: "light", brand: "bold" },
+                { Theme: "dark", brand: "bold" },
+            ]);
+            expect(tokens.expandInput({ theme: "dark" })).toStrictEqual([{ theme: "dark" }]);
+            expect(tokens.expandInput({ size: "*" })).toStrictEqual([{ size: "*" }]);
+        });
     });
 });
 

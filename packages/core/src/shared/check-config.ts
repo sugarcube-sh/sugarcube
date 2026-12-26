@@ -14,6 +14,7 @@ import {
     boolean,
     nonEmptyString,
     func,
+    joinSetting,
     array,
     matching,
     number,
@@ -24,6 +25,7 @@ import {
     record,
     string,
 } from "./checks.js";
+import { EVERY_CONTEXT, findNamedModifiers } from "./combinations.js";
 
 const source: Check<string> = (value, setting, issues): value is string => {
     if (!string(value, setting, issues)) return false;
@@ -67,12 +69,43 @@ const selectors: Check<string[]> = (value, setting, issues): value is string[] =
     return nonEmptyStrings(value, setting, issues);
 };
 
-const permutation = object<PermutationConfig>({
+const permutationFields = object<PermutationConfig>({
     input: record(string),
     selector: oneOrArray(nonEmptyString, selectors),
     atRule: optional(string),
     path: optional(string),
 });
+
+const permutation: Check<PermutationConfig> = (
+    value,
+    setting,
+    issues,
+): value is PermutationConfig => {
+    if (!permutationFields(value, setting, issues)) return false;
+    const named = findNames(value);
+    const missing = named.filter(({ modifier }) => !Object.hasOwn(value.input, modifier));
+    for (const { field, modifier } of missing)
+        issues.push({ reason: "not-in-input", setting: joinSetting(setting, field), modifier });
+    if (missing.length > 0) return false;
+    const unnamed = Object.keys(value.input).filter(
+        (each) =>
+            value.input[each] === EVERY_CONTEXT && !named.some(({ modifier }) => modifier === each),
+    );
+    for (const modifier of unnamed)
+        issues.push({
+            reason: "not-named",
+            setting: joinSetting(joinSetting(setting, "input"), modifier),
+            modifier,
+        });
+    return unnamed.length === 0;
+};
+
+function findNames({ selector, atRule = "", path = "" }: PermutationConfig) {
+    const templates = { selector: [selector].flat(), atRule: [atRule], path: [path] };
+    return Object.entries(templates).flatMap(([field, texts]) =>
+        texts.flatMap(findNamedModifiers).map((modifier) => ({ field, modifier })),
+    );
+}
 
 const variables = object<VariablesConfig>({
     path: optional(string),

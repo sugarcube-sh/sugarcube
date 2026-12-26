@@ -128,6 +128,10 @@ export function formatConfigIssue(issue: ConfigIssue): string {
             return `${subject} is empty`;
         case "no-selectors":
             return `${subject} lists no selectors`;
+        case "not-in-input":
+            return `${subject} names \`{${issue.modifier}}\`, which \`input\` doesn't give`;
+        case "not-named":
+            return `${subject} is "*", but \`{${issue.modifier}}\` isn't in \`selector\`, \`atRule\` or \`path\``;
         case "empty-source":
             return `${subject} is empty: name the group its tokens come from, such as "color.*"`;
         case "wrong-form":

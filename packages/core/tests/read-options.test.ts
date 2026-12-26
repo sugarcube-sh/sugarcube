@@ -59,6 +59,21 @@ describe("createReadOptions", () => {
         ]);
     });
 
+    it('reads every context of a modifier an input gives as "*"', () => {
+        const { inputs } = readWith({
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { theme: "*", brand: "*" }, selector: ".{theme}.{brand}" },
+            ],
+        });
+        expect(inputs).toStrictEqual([
+            { theme: "light", brand: "house" },
+            { theme: "light", brand: "ocean" },
+            { theme: "dark", brand: "house" },
+            { theme: "dark", brand: "ocean" },
+        ]);
+    });
+
     it("reads a hex-string color as sRGB, keeping the hex", () => {
         const brand = readWith().tokens.permutations[0]?.tokens[0];
         expect(brand?.resolvedValue).toMatchObject({ colorSpace: "srgb", hex: "#e11d48" });

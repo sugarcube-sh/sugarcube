@@ -33,7 +33,7 @@ export function func<F extends (...args: never[]) => unknown>(): Check<F> {
 
 export const nonEmptyString: Check<string> = (value, setting, issues): value is string => {
     if (!string(value, setting, issues)) return false;
-    if (value !== "") return true;
+    if (value.trim() !== "") return true;
     issues.push({ reason: "empty", setting });
     return false;
 };
@@ -144,7 +144,7 @@ function reportWrongType(
     return false;
 }
 
-function joinSetting(setting: string, key: string | number): string {
+export function joinSetting(setting: string, key: string | number): string {
     return setting ? `${setting}.${key}` : String(key);
 }
 

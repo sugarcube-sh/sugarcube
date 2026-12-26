@@ -2034,3 +2034,229 @@ describe("when the tokens come out empty", () => {
         expect(diagnostics.map(({ kind }) => kind)).not.toContain("no-tokens");
     });
 });
+
+describe('a permutation with "*" in its input', () => {
+    const files = {
+        "tokens.resolver.json": {
+            version: "2025.10",
+            sets: { base: { sources: [{ $ref: "base.json" }] } },
+            modifiers: {
+                brand: {
+                    contexts: { house: [], ocean: [{ $ref: "ocean.json" }] },
+                    default: "house",
+                },
+                mode: { contexts: { light: [], dark: [{ $ref: "dark.json" }] }, default: "light" },
+            },
+            resolutionOrder: [
+                { $ref: "#/sets/base" },
+                { $ref: "#/modifiers/brand" },
+                { $ref: "#/modifiers/mode" },
+            ],
+        },
+        "base.json": { accent: color("#3b5bdb"), surface: color("#ffffff") },
+        "ocean.json": { accent: color("#0e7490") },
+        "dark.json": { surface: color("#111318") },
+    };
+
+    it.each([
+        ["after the blocks for one modifier", ["root", "modes", "looks"]],
+        ["before the blocks for one modifier", ["root", "looks", "modes"]],
+        ["before the default", ["looks", "root", "modes"]],
+    ])("writes every combination's block complete, listed %s", (_, order) => {
+        const entries = {
+            root: { input: {}, selector: ":root" },
+            modes: { input: { mode: "*" }, selector: '[data-mode="{mode}"]' },
+            looks: { input: { brand: "*", mode: "*" }, selector: '[data-look="{brand}-{mode}"]' },
+        };
+        const css = cssFor(files, {
+            permutations: order.map((name) => entries[name as keyof typeof entries]),
+        });
+        const looks = [...(css ?? "").matchAll(/^\[data-look="([^"]+)"\] \{\n([^}]*)\}/gm)];
+        expect(
+            looks.map(([, look, body]) => [
+                look,
+                [...(body ?? "").matchAll(/--[\w-]+/g)].map(String),
+            ]),
+        ).toStrictEqual([
+            ["house-light", ["--accent", "--surface"]],
+            ["house-dark", ["--accent", "--surface"]],
+            ["ocean-light", ["--accent", "--surface"]],
+            ["ocean-dark", ["--accent", "--surface"]],
+        ]);
+    });
+
+    it("writes a block for every combination, in the resolver's order, the first modifier changing slowest", () => {
+        const css = cssFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { mode: "*", brand: "*" }, selector: '[data-look="{brand}-{mode}"]' },
+            ],
+        });
+        expect(
+            [...(css ?? "").matchAll(/^(\S.*) \{$/gm)].map(([, selector]) => selector),
+        ).toStrictEqual([
+            ":root",
+            '[data-look="house-light"]',
+            '[data-look="house-dark"]',
+            '[data-look="ocean-light"]',
+            '[data-look="ocean-dark"]',
+        ]);
+    });
+
+    it("fills the at-rule and the path the same way", () => {
+        const written = filesFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                {
+                    input: { mode: "*" },
+                    selector: "[data-brand]",
+                    atRule: "@container style(--mode: {mode})",
+                    path: "{mode}.css",
+                },
+            ],
+        });
+        expect(written.map(({ path }) => path)).toStrictEqual([
+            "variables.css",
+            "light.css",
+            "dark.css",
+        ]);
+        expect(written[2]?.css).toContain("@container style(--mode: dark) {");
+    });
+
+    it("fills every selector in a list", () => {
+        const css = cssFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { brand: "*" }, selector: [".{brand}", ".{brand}-card"] },
+            ],
+        });
+        expect(css).toContain(".ocean,\n.ocean-card {");
+    });
+
+    it("writes only what each modifier changes when brands and modes are listed apart", () => {
+        const css = cssFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { mode: "*" }, selector: '[data-mode="{mode}"]' },
+                { input: { brand: "*" }, selector: '[data-brand="{brand}"]' },
+            ],
+        });
+        expect(css).toBe(
+            [
+                ":root {",
+                "    --accent: #3b5bdb;",
+                "    --surface: #ffffff;",
+                "}",
+                "",
+                '[data-mode="light"] {',
+                "    --surface: #ffffff;",
+                "}",
+                "",
+                '[data-mode="dark"] {',
+                "    --surface: #111318;",
+                "}",
+                "",
+                '[data-brand="house"] {',
+                "    --accent: #3b5bdb;",
+                "}",
+                "",
+                '[data-brand="ocean"] {',
+                "    --accent: #0e7490;",
+                "}",
+                "",
+            ].join("\n"),
+        );
+    });
+
+    it("writes a complete file for each brand, with its own dark mode", () => {
+        const written = filesFor(files, {
+            permutations: [
+                { input: { brand: "*" }, selector: ":root", path: "{brand}.css" },
+                {
+                    input: { brand: "*", mode: "dark" },
+                    selector: '[data-mode="dark"]',
+                    path: "{brand}.css",
+                },
+            ],
+        });
+        expect(written).toStrictEqual([
+            {
+                path: "house.css",
+                css: [
+                    ":root {",
+                    "    --accent: #3b5bdb;",
+                    "    --surface: #ffffff;",
+                    "}",
+                    "",
+                    '[data-mode="dark"] {',
+                    "    --surface: #111318;",
+                    "}",
+                    "",
+                ].join("\n"),
+            },
+            {
+                path: "ocean.css",
+                css: [
+                    ":root {",
+                    "    --accent: #0e7490;",
+                    "    --surface: #ffffff;",
+                    "}",
+                    "",
+                    '[data-mode="dark"] {',
+                    "    --surface: #111318;",
+                    "}",
+                    "",
+                ].join("\n"),
+            },
+        ]);
+    });
+
+    it("reports a modifier the resolver doesn't have, and writes nothing for it", () => {
+        const { files: written, diagnostics } = builtFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { size: "*" }, selector: ".{size}" },
+            ],
+        });
+        expect(written[0]?.css).not.toContain("{size}");
+        expect(diagnostics.map(({ kind }) => kind)).toContain("input-invalid");
+    });
+
+    it("finds a modifier in any case, as a context named outright does", () => {
+        const css = cssFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { Mode: "*" }, selector: ".{Mode}" },
+            ],
+        });
+        expect(css).toContain(".dark {");
+    });
+
+    it("follows the order the resolver applies modifiers in, not the order it defines them in", () => {
+        const resolver = files["tokens.resolver.json"];
+        const reversed = {
+            ...files,
+            "tokens.resolver.json": {
+                ...resolver,
+                modifiers: { mode: resolver.modifiers.mode, brand: resolver.modifiers.brand },
+            },
+        };
+        const variables: Variables = {
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { mode: "*", brand: "*" }, selector: ".{brand}-{mode}" },
+            ],
+        };
+        expect(cssFor(reversed, variables)).toBe(cssFor(files, variables));
+    });
+
+    it("reports a problem with an entry once, however many combinations it has", () => {
+        const { diagnostics } = builtFor(files, {
+            permutations: [
+                { input: {}, selector: ":root" },
+                { input: { brand: "*", size: "large" }, selector: ".{brand}" },
+            ],
+        });
+        expect(diagnostics.filter(({ kind }) => kind === "input-invalid")).toHaveLength(1);
+    });
+});
