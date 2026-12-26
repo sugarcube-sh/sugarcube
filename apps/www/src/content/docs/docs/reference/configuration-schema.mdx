@@ -227,6 +227,7 @@ Each permutation has:
 - **`selector`**: CSS selector (string or array of strings for comma-joined selectors)
 - **`atRule`**: Optional at-rule wrapper (e.g., `@media (prefers-color-scheme: dark)`)
 - **`path`**: Optional output file path (defaults to `variables.path`)
+- **`group`**: Optional group to write, or an array of groups (defaults to every group)
 
 #### How `input` works
 
@@ -275,6 +276,17 @@ permutations: [
 ```
 
 With more than one `"*"`, you get a block for every combination. Each `"*"` has to be named in braces somewhere, and each name in braces has to be in `input`. Otherwise it's an error.
+
+Use `group` to write only some of your tokens. It takes the name of any group in your tokens, such as `"color"` or `"color.brand"`:
+
+```ts
+permutations: [
+  { input: {}, selector: ":root" },
+  { input: { theme: "dark" }, selector: ".dark-colors", group: "color" },
+]
+```
+
+A group your tokens don't have is an error. sugarcube warns when a block leaves out a variable the group needs. See [Groups](/docs/theming#groups-write-only-some-of-your-tokens).
 
 Permutations can target different output files:
 

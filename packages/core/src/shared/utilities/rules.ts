@@ -31,7 +31,7 @@ interface TokenVariable {
 
 interface Skipped {
     type: TokenType;
-    reason: "typography" | "type" | "private" | "unwritten";
+    reason: "typography" | "type" | "private" | "unwritten" | "not-in-a-group";
 }
 
 interface Entry {
@@ -157,10 +157,9 @@ export function createUtilityRules(
         tokenProblems: findSameClasses(candidatesByClass),
         diagnostics: [
             ...withoutClassesProblems,
-            ...entryResults.flatMap(({ deprecated, unmatchedSafelist }) => [
-                ...deprecated,
-                ...(tokensMayBeMissing ? [] : unmatchedSafelist),
-            ]),
+            ...entryResults.flatMap(({ deprecated, unmatchedSafelist }) =>
+                tokensMayBeMissing ? deprecated : deprecated.concat(unmatchedSafelist),
+            ),
         ],
     };
 }
@@ -340,6 +339,7 @@ function getEmptyReason({
     if (skipped.length === 0) return { reason: "no-tokens", group: getGroupPath(source) };
     if (expected?.length === 0) return { reason: "no-type" };
     if (skippedFor("private").length > 0) return { reason: "private" };
+    if (skippedFor("not-in-a-group").length > 0) return { reason: "not-in-a-group" };
     if (expected && skippedFor("type").length > 0) {
         const types = new Set(skippedFor("type", "typography").map(({ type }) => type));
         return { reason: "wrong-type", received: [...types], expected };
@@ -408,7 +408,7 @@ function getParts(
         const skip = (reason: Skipped["reason"]) => skipped.push({ type: token.type, reason });
         if ("variables" in utilityToken) skip("typography");
         else if (types && !types.includes(token.type)) skip("type");
-        else if ("private" in utilityToken) skip(utilityToken.private ? "private" : "unwritten");
+        else if ("reason" in utilityToken) skip(utilityToken.reason);
         else {
             const fullPart = toCSSIdentifier(relativePath);
             const part = stripDuplicatePrefix(fullPart, getDuplicatePrefix(entry));

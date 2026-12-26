@@ -243,6 +243,10 @@ variables: {
 }
 ```
 
+<SiteAside type="caution">
+  `path` only works with the CLI. The Vite plugin ignores it and puts every block in one stylesheet, so `forest` would override `ocean` here. With Vite, give each brand its own selector instead, such as `[data-brand="ocean"]`.
+</SiteAside>
+
 Or from the CLI:
 
 ```bash frame="none"
@@ -269,6 +273,131 @@ variables: {
   ]
 }
 ```
+
+### Groups: write only some of your tokens
+
+If a theme changes your colors and your fonts, its block has both. That's usually what you want, because the whole page changes together. But sometimes part of a page should only get some of those changes.
+
+Say your site has a holiday look, with its own colors and heading font. On a normal page, you want one banner in the holiday colors. It should keep your usual fonts, so it still matches the page around it. That's what `group` is for: it writes only the part you choose.
+
+Here are your usual tokens:
+
+```json title="base.json"
+{
+  "color": {
+    "$type": "color",
+    "surface": { "$value": "#ffffff" },
+    "text": { "$value": "#1a1a1a" }
+  },
+  "font": {
+    "$type": "fontFamily",
+    "body": { "$value": "Inter" },
+    "heading": { "$value": "Inter" }
+  }
+}
+```
+
+A group is a name you put tokens under. This file has two: `color` and `font`. The holiday look changes tokens in both:
+
+```json title="holiday.json"
+{
+  "color": {
+    "$type": "color",
+    "surface": { "$value": "#7a1f2b" },
+    "text": { "$value": "#fff4e6" }
+  },
+  "font": {
+    "$type": "fontFamily",
+    "heading": { "$value": "Lobster" }
+  }
+}
+```
+
+In your resolver, `holiday` is a context of a modifier called `look`, and the default is `standard`. To write only the holiday colors, add `group: "color"`:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    { input: { look: "holiday" }, selector: ".holiday-colors", group: "color" },
+  ]
+}
+```
+
+The holiday block has no heading font:
+
+```css
+:root {
+  --color-surface: #ffffff;
+  --color-text: #1a1a1a;
+  --font-body: Inter;
+  --font-heading: Inter;
+}
+
+.holiday-colors {
+  --color-surface: #7a1f2b;
+  --color-text: #fff4e6;
+}
+```
+
+So a banner with `class="holiday-colors"` gets the holiday colors, and keeps the fonts from `:root`.
+
+For a group inside another, use its path, such as `group: "color.brand"`. For more than one, use an array.
+
+<SiteAside type="caution">
+  Include every group your colors refer to. Say `color.surface` refers to `palette.red`, and the holiday look changes `palette.red`. With only `group: "color"`, the banner keeps the usual red. Use `group: ["color", "palette"]` instead. sugarcube warns you if you leave one out.
+</SiteAside>
+
+#### Mixing looks
+
+You can also give every look a separate block for each group, then mix them in your HTML. It works with any groups you have. With the `color` and `font` groups from above:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    { input: { look: "*" }, selector: '[data-look~="{look}/color"]', group: "color" },
+    { input: { look: "*" }, selector: '[data-look~="{look}/font"]', group: "font" },
+  ]
+}
+```
+
+That adds these blocks after `:root`:
+
+```css
+[data-look~="standard/color"] {
+  --color-surface: #ffffff;
+  --color-text: #1a1a1a;
+}
+
+[data-look~="holiday/color"] {
+  --color-surface: #7a1f2b;
+  --color-text: #fff4e6;
+}
+
+[data-look~="standard/font"] {
+  --font-heading: Inter;
+}
+
+[data-look~="holiday/font"] {
+  --font-heading: Lobster;
+}
+```
+
+`:root` already has the standard look, so most of the page needs no `data-look`. The `standard` blocks are for going back to it inside a holiday section:
+
+```html
+<section data-look="holiday/color holiday/font">
+  Holiday colors and fonts
+  <div data-look="standard/font">Holiday colors, usual fonts</div>
+</section>
+```
+
+If you never do that, use `look: "holiday"` instead of `look: "*"`, and you won't get the `standard` blocks.
+
+<SiteAside type="note">
+  This approach is inspired by Donnie D'Amato's [Mise en Mode](https://mode.place). It comes up again in [One attribute for both](#one-attribute-for-both), where it helps with nesting.
+</SiteAside>
 
 ## Theming nested elements
 

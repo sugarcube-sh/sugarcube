@@ -15,7 +15,9 @@ import {
     createDiagnostic,
     locateProblems,
 } from "../diagnostics.js";
+import { findGroupProblems, getPathsInGroup } from "./groups.js";
 import { findFallbacks } from "./polyfill.js";
+import { getRedeclareOption } from "./redeclare.js";
 import { findTextZoomProblems } from "./text-zoom.js";
 import { createCSSWriterOptions } from "./writer-options.js";
 
@@ -23,6 +25,7 @@ export interface DeclaredPermutation extends ListedPermutation {
     permutation: Permutation;
     path: string;
     declared: CSSDeclarations;
+    pathsInGroup?: ReadonlySet<string>;
 }
 
 /**
@@ -92,6 +95,7 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
             ...tokens.diagnostics,
             ...deprecated,
             ...findDefaultsNotFirst(entries),
+            ...findGroupProblems(entries, getRedeclareOption(config)),
             ...locateProblems(tokens, [
                 ...findTextZoomProblems(
                     permutations,
@@ -128,8 +132,17 @@ function getDeclaredPermutations(
     return listPermutations(configured, tokens).flatMap((listed) => {
         const permutation = findPermutation(tokens, listed.input);
         if (!permutation) return [];
-        const path = listed.path ?? config.variables.path;
-        return [{ ...listed, permutation, path, declared: writer.getDeclarations(permutation) }];
+        return [
+            {
+                ...listed,
+                permutation,
+                path: listed.path ?? config.variables.path,
+                declared: writer.getDeclarations(permutation),
+                ...(listed.group !== undefined && {
+                    pathsInGroup: getPathsInGroup(permutation, listed.group),
+                }),
+            },
+        ];
     });
 }
 

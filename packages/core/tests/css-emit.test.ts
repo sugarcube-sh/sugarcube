@@ -2260,3 +2260,188 @@ describe('a permutation with "*" in its input', () => {
         expect(diagnostics.filter(({ kind }) => kind === "input-invalid")).toHaveLength(1);
     });
 });
+
+describe("a permutation with a group", () => {
+    const font = (value: string) => ({ $type: "fontFamily", $value: value });
+    const files = {
+        "tokens.resolver.json": {
+            version: "2025.10",
+            sets: { base: { sources: [{ $ref: "base.json" }] } },
+            modifiers: {
+                look: {
+                    contexts: { corporate: [], easter: [{ $ref: "easter.json" }] },
+                    default: "corporate",
+                },
+            },
+            resolutionOrder: [{ $ref: "#/sets/base" }, { $ref: "#/modifiers/look" }],
+        },
+        "base.json": {
+            palette: { navy: color("#112244"), pink: color("#ffccdd") },
+            color: { surface: color("{palette.navy}") },
+            type: { body: font("Georgia") },
+        },
+        "easter.json": {
+            color: { surface: color("{palette.pink}") },
+            type: { body: font("Papyrus") },
+        },
+    };
+    const palette = { input: {}, selector: ":root", group: "palette" };
+    const look = (group: string | string[]) => ({
+        input: { look: "*" },
+        group,
+        selector: `[data-look~="{look}/${[group].flat()[0]}"]`,
+    });
+    const leftOut = (json: Record<string, unknown>, variables: Variables) =>
+        builtFor(json, variables)
+            .diagnostics.filter(({ kind }) => kind === "group-incomplete")
+            .map(({ severity, message, help }) => [severity, message, help]);
+
+    it("writes a look's colors and type in blocks of their own, so a page can mix two looks", () => {
+        const { files: written, diagnostics } = builtFor(files, {
+            permutations: [palette, look("color"), look("type")],
+        });
+        expect(diagnostics).toStrictEqual([]);
+        expect(written[0]?.css).toBe(
+            [
+                ":root {",
+                "    --palette-navy: #112244;",
+                "    --palette-pink: #ffccdd;",
+                "}",
+                "",
+                '[data-look~="corporate/color"] {',
+                "    --color-surface: var(--palette-navy);",
+                "}",
+                "",
+                '[data-look~="easter/color"] {',
+                "    --color-surface: var(--palette-pink);",
+                "}",
+                "",
+                '[data-look~="corporate/type"] {',
+                "    --type-body: Georgia;",
+                "}",
+                "",
+                '[data-look~="easter/type"] {',
+                "    --type-body: Papyrus;",
+                "}",
+                "",
+            ].join("\n"),
+        );
+    });
+
+    it("says a group no permutation has isn't one, once", () => {
+        const { diagnostics } = builtFor(files, {
+            permutations: [{ input: {}, selector: ":root" }, look("colour")],
+        });
+        expect(
+            diagnostics.map(({ kind, severity, message }) => [kind, severity, message]),
+        ).toStrictEqual([["group-not-found", "error", "`colour` is not a group"]]);
+    });
+
+    it("warns when a group's tokens refer to a token no block writes", () => {
+        expect(leftOut(files, { permutations: [look("color")] })).toStrictEqual([
+            [
+                "warning",
+                "`group` leaves out `palette.navy` and 1 more",
+                'use `group: ["color", "palette"]`',
+            ],
+        ]);
+    });
+
+    it("warns once when two permutations each write out the same groups", () => {
+        const easter = (selector: string) => ({
+            input: { look: "easter" },
+            group: ["color", "type"],
+            selector,
+        });
+        expect(
+            leftOut(files, { permutations: [easter(".banner"), easter(".footer")] }),
+        ).toStrictEqual([
+            [
+                "warning",
+                "`group` leaves out `palette.pink`",
+                'use `group: ["color", "type", "palette"]`',
+            ],
+        ]);
+    });
+
+    it("warns when a look changes a token its group refers to, and no block writes the change", () => {
+        const changed = { ...files, "easter.json": { palette: { navy: color("#000088") } } };
+        const message = "`group` leaves out `palette.navy`";
+        expect(leftOut(changed, { permutations: [palette, look("color")] })).toStrictEqual([
+            ["warning", message, 'use `group: ["color", "palette"]`'],
+        ]);
+        expect(
+            leftOut(changed, { permutations: [palette, look("color"), look("palette")] }),
+        ).toStrictEqual([]);
+        expect(
+            leftOut(changed, { permutations: [palette, look(["color", "palette"])] }),
+        ).toStrictEqual([]);
+    });
+
+    it("warns when a token outside the group refers to a change in it, unless dependents are off", () => {
+        const withBorder = {
+            ...files,
+            "base.json": { ...files["base.json"], border: { card: color("{color.surface}") } },
+        };
+        const permutations = [{ input: {}, selector: ":root" }, look("color")];
+        expect(leftOut(withBorder, { permutations })).toStrictEqual([
+            ["warning", "`group` leaves out `border.card`", 'use `group: ["color", "border"]`'],
+        ]);
+        expect(
+            leftOut(withBorder, { permutations: [...permutations, look("border")] }),
+        ).toStrictEqual([]);
+        expect(leftOut(withBorder, { permutations, redeclareDependents: false })).toStrictEqual([]);
+    });
+
+    it("suggests the parent alone when a group leaves out a token beside it", () => {
+        const nested = {
+            ...files,
+            "base.json": {
+                ...files["base.json"],
+                color: {
+                    surface: color("{palette.navy}"),
+                    card: { fill: color("{color.surface}") },
+                },
+            },
+        };
+        const permutations = [palette, look("color.card")];
+        expect(leftOut(nested, { permutations }).map(([, , help]) => help)).toStrictEqual([
+            'use `group: "color"`',
+        ]);
+    });
+
+    it("says nothing about a token the group takes only part of, since its CSS has the value itself", () => {
+        const red = { colorSpace: "srgb", components: [1, 0, 0] };
+        const partly = {
+            ...red,
+            components: [{ $ref: "#/palette/red/$value/components/0" }, 0, 0],
+        };
+        const json = {
+            "tokens.json": { palette: { red: color(red) }, color: { alert: color(partly) } },
+        };
+        const permutations = [{ input: {}, selector: ":root", group: "color" }];
+        expect(cssFor(json, { permutations })).toContain("--color-alert: rgb(255 0 0);");
+        expect(leftOut(json, { permutations })).toStrictEqual([]);
+    });
+
+    it("says nothing about a token that has nothing to do with the group", () => {
+        expect(
+            leftOut(files, { permutations: [{ input: {}, selector: ":root" }, look("color")] }),
+        ).toStrictEqual([]);
+    });
+
+    it("makes no utility classes for tokens every group leaves out, and says so", () => {
+        const config = fillDefaults({
+            variables: { permutations: [palette, look(["color", "palette"])] },
+            utilities: { classes: { "font-family": { source: "type.*", prefix: "font" } } },
+        });
+        const texts = Object.fromEntries(
+            Object.entries(files).map(([path, json]) => [path, JSON.stringify(json)]),
+        );
+        const tokens = readFromMemory({ files: texts }, createReadOptions(config));
+        const { diagnostics } = generateCSS(tokens, config);
+        expect(diagnostics.map(({ message }) => message)).toStrictEqual([
+            "`font-family` makes no classes: no permutation's `group` has the tokens under `type.*`",
+        ]);
+    });
+});

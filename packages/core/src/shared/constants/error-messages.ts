@@ -1,3 +1,4 @@
+import { tokenPath } from "@sugarcube-sh/dtcg";
 import type {
     ConfigIssue,
     TypeName,
@@ -26,6 +27,27 @@ const diagnosticMessages: { [K in SugarcubeDiagnosticKind]: DiagnosticMessage<K>
     "default-not-first": {
         severity: "warning",
         message: () => "the default isn't listed first",
+    },
+    "group-not-found": {
+        severity: "error",
+        message: ({ group }) => `${quote(group)} is not a group`,
+    },
+    "group-incomplete": {
+        severity: "warning",
+        message: ({ paths: [first, ...others] }) =>
+            `\`group\` leaves out ${quote(first)}${others.length > 0 ? ` and ${others.length} more` : ""}`,
+        help: ({ group, paths }) => {
+            const missing = paths.flatMap((path) =>
+                path.includes(".") ? [path.slice(0, path.indexOf("."))] : [],
+            );
+            const named = [...new Set([...group, ...missing])];
+            const all = named.filter(
+                (each) => !named.some((other) => tokenPath.relative(other, each) !== undefined),
+            );
+            return missing.length > 0
+                ? `use \`group: ${JSON.stringify(all.length === 1 ? all[0] : all).replaceAll('","', '", "')}\``
+                : undefined;
+        },
     },
     "fluid-text-zoom": {
         severity: "warning",
@@ -84,6 +106,8 @@ function formatReason(detail: UtilityWithoutClasses): string {
             return `the tokens under \`${source}\` are private`;
         case "wrong-type":
             return `\`${source}\` has only ${formatList(detail.received)} tokens`;
+        case "not-in-a-group":
+            return `no permutation's \`group\` has the tokens under \`${source}\``;
         case "typography":
             return `\`${source}\` has only typography tokens`;
         case "classes-taken": {
@@ -128,6 +152,8 @@ export function formatConfigIssue(issue: ConfigIssue): string {
             return `${subject} is empty`;
         case "no-selectors":
             return `${subject} lists no selectors`;
+        case "no-groups":
+            return `${subject} lists no groups`;
         case "not-in-input":
             return `${subject} names \`{${issue.modifier}}\`, which \`input\` doesn't give`;
         case "not-named":

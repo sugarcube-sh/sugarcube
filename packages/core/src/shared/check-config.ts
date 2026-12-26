@@ -61,19 +61,25 @@ const utility = object<UtilityClassConfig>({
 
 const nonEmptyStrings = array(nonEmptyString);
 
-const selectors: Check<string[]> = (value, setting, issues): value is string[] => {
-    if (Array.isArray(value) && value.length === 0) {
-        issues.push({ reason: "no-selectors", setting });
-        return false;
-    }
-    return nonEmptyStrings(value, setting, issues);
-};
+const listOf =
+    (reason: "no-selectors" | "no-groups"): Check<string[]> =>
+    (value, setting, issues): value is string[] => {
+        if (Array.isArray(value) && value.length === 0) {
+            issues.push({ reason, setting });
+            return false;
+        }
+        return nonEmptyStrings(value, setting, issues);
+    };
+
+const selectors = listOf("no-selectors");
+const groups = listOf("no-groups");
 
 const permutationFields = object<PermutationConfig>({
     input: record(string),
     selector: oneOrArray(nonEmptyString, selectors),
     atRule: optional(string),
     path: optional(string),
+    group: optional(oneOrArray(nonEmptyString, groups)),
 });
 
 const permutation: Check<PermutationConfig> = (
