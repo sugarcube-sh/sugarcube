@@ -1,13 +1,22 @@
-import { type Token, tokenPath } from "@sugarcube-sh/dtcg";
+import type { Permutation, Token } from "@sugarcube-sh/dtcg";
 import type { CSSDeclaration } from "@sugarcube-sh/dtcg/css";
 import type { AnyDiagnostic } from "../../types/diagnostics.js";
 import { createDiagnostic } from "../diagnostics.js";
 import type { DeclaredPermutation } from "./declare.js";
 
-export function writesToken({ permutation, group }: DeclaredPermutation, path: string): boolean {
-    if (!permutation.getToken(path)) return false;
-    if (group === undefined) return true;
-    return [group].flat().some((each) => tokenPath.relative(each, path) !== undefined);
+export function getPathsInGroup(
+    permutation: Permutation,
+    group: string | readonly string[],
+): ReadonlySet<string> {
+    const tokens = [group].flat().flatMap((name) => permutation.getGroup(name)?.tokens ?? []);
+    return new Set(tokens.map(({ path }) => path));
+}
+
+export function writesToken(
+    { permutation, pathsInGroup }: DeclaredPermutation,
+    path: string,
+): boolean {
+    return pathsInGroup ? pathsInGroup.has(path) : permutation.getToken(path) !== undefined;
 }
 
 export function findGroupProblems(
@@ -52,7 +61,7 @@ function findLeftOut(
             changed: new Set(permutation.getTokensDifferentFrom(each.permutation)),
         }));
     const isUpToDate = (token: Token) =>
-        applied.some(({ each, changed }) => writesToken(each, token.path) && !changed.has(token));
+        applied.some(({ each, changed }) => !changed.has(token) && writesToken(each, token.path));
     const leftOut = [...new Set(declared.declarations.map(({ token }) => token))].filter(
         (token) => !isInGroup(token) && !isUpToDate(token),
     );
@@ -72,13 +81,19 @@ function findNeeded(
     declarations: readonly CSSDeclaration[],
     isInGroup: (token: Token) => boolean,
 ): Set<Token> {
+    const dependenciesByToken = new Map<Token, Token[]>();
+    for (const { token, dependencies } of declarations) {
+        const found = dependenciesByToken.get(token);
+        if (found) found.push(...dependencies);
+        else dependenciesByToken.set(token, [...dependencies]);
+    }
     const needed = new Set<Token>();
-    const waiting = declarations.filter(({ token }) => isInGroup(token));
-    for (const { dependencies } of waiting) {
-        for (const dependency of dependencies) {
+    const waiting = [...dependenciesByToken.keys()].filter(isInGroup);
+    for (const token of waiting) {
+        for (const dependency of dependenciesByToken.get(token) ?? []) {
             if (needed.has(dependency)) continue;
             needed.add(dependency);
-            waiting.push(...declarations.filter(({ token }) => token === dependency));
+            waiting.push(dependency);
         }
     }
     return needed;

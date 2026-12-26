@@ -157,10 +157,9 @@ export function createUtilityRules(
         tokenProblems: findSameClasses(candidatesByClass),
         diagnostics: [
             ...withoutClassesProblems,
-            ...entryResults.flatMap(({ deprecated, unmatchedSafelist }) => [
-                ...deprecated,
-                ...(tokensMayBeMissing ? [] : unmatchedSafelist),
-            ]),
+            ...entryResults.flatMap(({ deprecated, unmatchedSafelist }) =>
+                tokensMayBeMissing ? deprecated : deprecated.concat(unmatchedSafelist),
+            ),
         ],
     };
 }
@@ -409,8 +408,7 @@ function getParts(
         const skip = (reason: Skipped["reason"]) => skipped.push({ type: token.type, reason });
         if ("variables" in utilityToken) skip("typography");
         else if (types && !types.includes(token.type)) skip("type");
-        else if ("notInAGroup" in utilityToken) skip("not-in-a-group");
-        else if ("private" in utilityToken) skip(utilityToken.private ? "private" : "unwritten");
+        else if ("reason" in utilityToken) skip(utilityToken.reason);
         else {
             const fullPart = toCSSIdentifier(relativePath);
             const part = stripDuplicatePrefix(fullPart, getDuplicatePrefix(entry));
