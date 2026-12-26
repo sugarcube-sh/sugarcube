@@ -22,7 +22,7 @@
     grid-column: var(--alert-action-col-start, 3);
 }
 
-.site-alert code {
+.site-alert :not(pre) > code {
     background-color: var(--color-fill-loud);
     color: var(--color-on-loud);
     border-radius: var(--radius-md);
