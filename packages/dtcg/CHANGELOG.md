@@ -1,5 +1,12 @@
 # @sugarcube-sh/dtcg
 
+## 0.1.2
+
+### Patch Changes
+
+- aa29568: A default block on `html` now works the same as one on `:root`, so other blocks no longer repeat its values and override each other.
+- 4877bc5: An input can now use `"*"` for every context of a modifier, such as `inputs: [{ mode: "*" }]`. `tokens.expandInput` lists the inputs it stands for.
+
 ## 0.1.1
 
 ### Patch Changes
