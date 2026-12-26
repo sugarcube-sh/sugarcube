@@ -1,5 +1,17 @@
 # @sugarcube-sh/cli
 
+## 0.2.1
+
+### Patch Changes
+
+- aa29568: A default block on `html` now works the same as one on `:root`, so other blocks no longer repeat its values and override each other.
+- 30fdbae: A permutation's input can now use `"*"` for every context of a modifier, and its `selector`, `atRule` and `path` can use names such as `{brand}`.
+- Updated dependencies [aa29568]
+- Updated dependencies [4877bc5]
+- Updated dependencies [30fdbae]
+  - @sugarcube-sh/dtcg@0.1.2
+  - @sugarcube-sh/core@0.3.1
+
 ## 0.2.0
 
 ### Minor Changes
