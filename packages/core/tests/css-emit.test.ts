@@ -2347,6 +2347,23 @@ describe("a permutation with a group", () => {
         ]);
     });
 
+    it("warns once when two permutations each write out the same groups", () => {
+        const easter = (selector: string) => ({
+            input: { look: "easter" },
+            group: ["color", "type"],
+            selector,
+        });
+        expect(
+            leftOut(files, { permutations: [easter(".banner"), easter(".footer")] }),
+        ).toStrictEqual([
+            [
+                "warning",
+                "`group` leaves out `palette.pink`",
+                'use `group: ["color", "type", "palette"]`',
+            ],
+        ]);
+    });
+
     it("warns when a look changes a token its group refers to, and no block writes the change", () => {
         const changed = { ...files, "easter.json": { palette: { navy: color("#000088") } } };
         const message = "`group` leaves out `palette.navy`";

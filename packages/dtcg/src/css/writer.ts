@@ -4,6 +4,7 @@ import type { Reference } from "../model/reference.js";
 import type { Token } from "../model/token.js";
 import { type CSSValueOptions, type Replacement, type TypographyCSS, toCSSValue } from "./value.js";
 import { type CSSNaming, toCustomPropertyName } from "./custom-property.js";
+import { getOrCompute } from "./get-or-compute.js";
 
 /** A value written as CSS, with the tokens it uses. */
 export interface CSSResult {
@@ -397,18 +398,6 @@ function toCSSText(replacement: Replacement): string {
 function toCSSResult(answer: CSSResult | string | undefined): CSSResult | undefined {
     if (typeof answer === "string") return { css: answer, dependencies: [] };
     return answer;
-}
-
-function getOrCompute<K, V>(
-    cache: { has(key: K): boolean; get(key: K): V | undefined; set(key: K, value: V): unknown },
-    key: K,
-    compute: () => V,
-): V {
-    if (cache.has(key)) return cache.get(key) as V;
-
-    const value = compute();
-    cache.set(key, value);
-    return value;
 }
 
 function unique(tokens: readonly Token[]): readonly Token[] {

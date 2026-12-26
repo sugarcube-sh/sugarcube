@@ -425,6 +425,15 @@ describe("getCSSBlocks, a block with a group", () => {
         expect(written(before)).toStrictEqual(["--border-card: var(--color-surface)"]);
     });
 
+    it("writes again what refers to a token outside the group that another block changes", () => {
+        const [, , borders] = getCSSBlocks(looks, [
+            { input: { mode: "light" }, selector: ".card", group: "border" },
+            { input: { mode: "dark" }, selector: ".dark", group: "color" },
+            { input: { mode: "light" }, selector: ".card", group: "border" },
+        ]);
+        expect(written(borders)).toStrictEqual(["--border-card: var(--color-surface)"]);
+    });
+
     it("counts only what an earlier block with a group wrote as written", () => {
         const [, sizes] = getCSSBlocks(looks, [only("color"), only("size")]);
         expect(written(sizes)).toStrictEqual(["--size-sm: 10px", "--size-md: 16px"]);

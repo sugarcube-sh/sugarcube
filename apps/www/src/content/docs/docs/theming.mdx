@@ -272,7 +272,9 @@ variables: {
 
 ### A block for each group
 
-You can also let a page mix looks, such as the colors of one with the fonts of another. Add `group` to write only that group's tokens:
+A block has every variable its context changes, but sometimes you only want some of them. Say you have a `look` modifier with a `standard` and a `holiday` context, and you want a banner with the holiday colors and your usual fonts.
+
+Add `group` to write a block with only that group's tokens:
 
 ```ts title="sugarcube.config.ts"
 variables: {
@@ -284,7 +286,9 @@ variables: {
 }
 ```
 
-With a `look` modifier that has a `standard` and a `holiday` context, the output is:
+`color` and `font` are the names of groups in your token files, not token types. So `group: "font"` covers the tokens under `font`, such as `font.body` and `font.heading`. As usual, a block only has the ones its context changes.
+
+The output is:
 
 ```css
 :root {
@@ -318,6 +322,8 @@ Then name the looks you want in your HTML:
 ```html
 <section data-look="holiday/color standard/font">…</section>
 ```
+
+Names like `holiday/color` come from Donnie D'Amato's [Mise en Mode](https://mode.place), but you can write any selector you like.
 
 If a color refers to a token in another group, and a look changes that token, write that group too: `group: ["color", "palette"]`. sugarcube warns when one is missing.
 

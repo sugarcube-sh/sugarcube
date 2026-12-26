@@ -5,6 +5,7 @@ import type { Token } from "../model/token.js";
 import { tokenPath } from "../path.js";
 import { findByName } from "../read/resolver/input.js";
 import { canStack } from "./can-stack.js";
+import { getOrCompute } from "./get-or-compute.js";
 import { type CSSDeclaration, type CSSWriter, createCSSWriter } from "./writer.js";
 
 /** One block of custom properties, with its input and selector. */
@@ -129,15 +130,22 @@ export function getCSSBlocks(
         };
     });
     const pathsByModifier = allPathsByModifier(blocksWithDeclarations);
-    const valuesByName = collectValuesByName(blocksWithDeclarations);
+    const blocksByNameAndValue = groupByNameAndValue(blocksWithDeclarations);
+    const indexByName = createNameIndex();
     const result: CSSBlock[] = [];
-    for (const entry of blocksWithDeclarations) {
+    for (const [index, entry] of blocksWithDeclarations.entries()) {
         const { permutation, inGroup, ...block } = entry;
-        const inEffect = findInEffect(blocksWithDeclarations, entry);
-        const isDisputed = (line: CSSDeclaration) =>
-            (valuesByName.get(line.name) ?? []).some(
-                ({ from, value }) => from !== entry && value !== line.value && !covers(from, entry),
-            );
+        const covering = new Set<BlockWithDeclarations>(
+            blocksWithDeclarations.filter((from) => covers(from, entry)),
+        );
+        const earlier = blocksWithDeclarations.slice(0, index).filter((from) => covering.has(from));
+        const getInEffect = createInEffectLookup(earlier, indexByName);
+        const isDisputed = ({ name, value }: CSSDeclaration) => {
+            for (const [other, from] of blocksByNameAndValue.get(name) ?? []) {
+                if (other !== value && from.some((each) => !covering.has(each))) return true;
+            }
+            return false;
+        };
         const isDecidedByThisBlock = createDecidedByThisBlockCheck(
             block.input,
             permutation,
@@ -145,13 +153,14 @@ export function getCSSBlocks(
         );
         const ruleDeclarations = chooseRuleDeclarations(
             entry,
-            inEffect,
+            getInEffect,
             (line) => isDecidedByThisBlock(line.token) && isDisputed(line),
+            indexByName,
         );
         const supportsDeclarations = chooseSupportsDeclarations(
             inGroup,
             ruleDeclarations,
-            inEffect,
+            getInEffect,
         );
         result.push({ ...block, ruleDeclarations, supportsDeclarations });
     }
@@ -163,7 +172,11 @@ type BlockWithDeclarations = CSSBlockInput & {
     readonly inGroup: readonly CSSDeclaration[];
 };
 
-type InEffect = Map<string, { line: CSSDeclaration; from: BlockWithDeclarations }>;
+type GetInEffect = (
+    name: string,
+) => { line: CSSDeclaration; from: BlockWithDeclarations } | undefined;
+
+type IndexByName = (declarations: readonly CSSDeclaration[]) => Map<string, CSSDeclaration>;
 
 function getDeclarationsInGroup(
     declarations: readonly CSSDeclaration[],
@@ -176,93 +189,93 @@ function getDeclarationsInGroup(
     );
 }
 
-function findInEffect(
-    blocks: readonly BlockWithDeclarations[],
-    block: BlockWithDeclarations,
-): InEffect {
-    const inEffect: InEffect = new Map();
-    for (const from of blocks.slice(0, blocks.indexOf(block))) {
-        if (!covers(from, block)) continue;
-        for (const line of from.inGroup) inEffect.set(line.name, { line, from });
-    }
-    return inEffect;
+function createNameIndex(): IndexByName {
+    const indexes = new Map<readonly CSSDeclaration[], Map<string, CSSDeclaration>>();
+    return (declarations) =>
+        getOrCompute(
+            indexes,
+            declarations,
+            () => new Map(declarations.map((line) => [line.name, line])),
+        );
 }
 
-function collectValuesByName(
+function createInEffectLookup(
+    earlier: readonly BlockWithDeclarations[],
+    indexByName: IndexByName,
+): GetInEffect {
+    const latestFirst = earlier
+        .toReversed()
+        .map((from) => ({ from, byName: indexByName(from.inGroup) }));
+    return (name) => {
+        for (const { from, byName } of latestFirst) {
+            const line = byName.get(name);
+            if (line) return { line, from };
+        }
+        return undefined;
+    };
+}
+
+function groupByNameAndValue(
     blocks: readonly BlockWithDeclarations[],
-): Map<string, { from: BlockWithDeclarations; value: string }[]> {
-    const valuesByName = new Map<string, { from: BlockWithDeclarations; value: string }[]>();
-    for (const from of blocks) {
-        for (const { name, value } of from.inGroup) {
-            const values = valuesByName.get(name);
-            if (values) values.push({ from, value });
-            else valuesByName.set(name, [{ from, value }]);
+): Map<string, Map<string, BlockWithDeclarations[]>> {
+    const blocksByNameAndValue = new Map<string, Map<string, BlockWithDeclarations[]>>();
+    for (const block of blocks) {
+        for (const { name, value } of block.inGroup) {
+            const byValue = blocksByNameAndValue.get(name);
+            const withValue = byValue?.get(value);
+            if (withValue) withValue.push(block);
+            else if (byValue) byValue.set(value, [block]);
+            else blocksByNameAndValue.set(name, new Map([[value, [block]]]));
         }
     }
-    return valuesByName;
+    return blocksByNameAndValue;
 }
 
 function chooseRuleDeclarations(
     block: BlockWithDeclarations,
-    inEffect: InEffect,
+    getInEffect: GetInEffect,
     mustRestate: (line: CSSDeclaration) => boolean,
+    indexByName: IndexByName,
 ): CSSDeclaration[] {
-    const changed = new Set(
-        block.declarations.filter(
-            (line) => hasChanged(inEffect.get(line.name)?.line, line) || mustRestate(line),
-        ),
-    );
-    const changedInGroup = block.inGroup.filter((line) => changed.has(line));
-    if (block.redeclare === false) return changedInGroup;
-    const isOutdated = createOutdatedCheck(block, changed, inEffect, mustRestate);
-    return [
-        ...changedInGroup,
-        ...block.inGroup.filter((line) => !changed.has(line) && isOutdated(line)),
-    ];
-}
-
-function createOutdatedCheck(
-    block: BlockWithDeclarations,
-    changed: ReadonlySet<CSSDeclaration>,
-    inEffect: InEffect,
-    mustRestate: (line: CSSDeclaration) => boolean,
-): (line: CSSDeclaration) => boolean {
+    const changed: CSSDeclaration[] = [];
+    const unchanged: { line: CSSDeclaration; from: BlockWithDeclarations }[] = [];
+    for (const line of block.inGroup) {
+        const inEffect = getInEffect(line.name);
+        if (!inEffect || hasChanged(inEffect.line, line) || mustRestate(line)) changed.push(line);
+        else if (line.dependencies.length > 0) unchanged.push({ line, from: inEffect.from });
+    }
+    if (block.redeclare === false) return changed;
     const affectedSince = new Map<BlockWithDeclarations, Set<string>>();
-    const getAffectedSince = (from: BlockWithDeclarations) => {
-        const found = affectedSince.get(from);
-        if (found) return found;
-        let earlierByName: Map<string, CSSDeclaration> | undefined;
-        const hasChangedSince = (line: CSSDeclaration) => {
-            if (inEffect.get(line.name)?.from === from) return changed.has(line);
-            earlierByName ??= new Map(from.declarations.map((each) => [each.name, each]));
-            return hasChanged(earlierByName.get(line.name), line) || mustRestate(line);
-        };
-        const affected = findDependents(
-            block.declarations,
-            block.declarations.filter(hasChangedSince),
+    const findAffectedSince = (from: BlockWithDeclarations) => {
+        const earlierByName = indexByName(from.declarations);
+        const changedSince = block.declarations.filter(
+            (line) => hasChanged(earlierByName.get(line.name), line) || mustRestate(line),
         );
-        affectedSince.set(from, affected);
-        return affected;
+        return findDependents(block.declarations, changedSince);
     };
-    return (line) => {
-        const from = inEffect.get(line.name)?.from;
-        return from !== undefined && getAffectedSince(from).has(line.token.path);
-    };
+    const outdated = unchanged.filter(({ line, from }) =>
+        getOrCompute(affectedSince, from, () => findAffectedSince(from)).has(line.token.path),
+    );
+    return [...changed, ...outdated.map(({ line }) => line)];
 }
 
 function chooseSupportsDeclarations(
     inGroup: readonly CSSDeclaration[],
     ruleDeclarations: readonly CSSDeclaration[],
-    inEffect: InEffect,
+    getInEffect: GetInEffect,
 ): CSSDeclaration[] {
     const declared = new Set(ruleDeclarations.map(({ name }) => name));
-    return inGroup.filter((line) => needsSupports(line, declared, inEffect));
+    return inGroup.filter((line) => needsSupports(line, declared, getInEffect));
 }
 
-function needsSupports(line: CSSDeclaration, declared: Set<string>, inEffect: InEffect): boolean {
+function needsSupports(
+    line: CSSDeclaration,
+    declared: Set<string>,
+    getInEffect: GetInEffect,
+): boolean {
     if (line.supports === undefined) return false;
     if (declared.has(line.name)) return true;
-    return !sameSupports(inEffect.get(line.name)?.line.supports, line.supports);
+    return !sameSupports(getInEffect(line.name)?.line.supports, line.supports);
 }
 
 function covers(earlier: CSSBlockInput, later: CSSBlockInput): boolean {

@@ -14,20 +14,26 @@ export function findGroupProblems(
     entries: readonly DeclaredPermutation[],
     { redeclare }: { redeclare: boolean },
 ): AnyDiagnostic[] {
-    const groups = new Set(entries.flatMap(({ group }) => (group === undefined ? [] : [group])));
-    const missing = [...new Set([...groups].flat())].filter(
+    const byGroups = new Map<string, { group: string[]; withGroup: DeclaredPermutation[] }>();
+    for (const entry of entries) {
+        if (entry.group === undefined) continue;
+        const group = [entry.group].flat();
+        const found = byGroups.get(JSON.stringify(group));
+        if (found) found.withGroup.push(entry);
+        else byGroups.set(JSON.stringify(group), { group, withGroup: [entry] });
+    }
+    const named = new Set([...byGroups.values()].flatMap(({ group }) => group));
+    const missing = [...named].filter(
         (name) => !entries.some(({ permutation }) => permutation.getGroup(name)),
     );
     return [
         ...missing.map((group) => createDiagnostic("group-not-found", { group })),
-        ...[...groups].flatMap((group) => {
-            const withGroup = entries.filter((entry) => entry.group === group);
+        ...[...byGroups.values()].flatMap(({ group, withGroup }) => {
             const [first, ...others] = new Set(
                 withGroup.flatMap((entry) => findLeftOut(entry, entries, redeclare)),
             );
             if (first === undefined) return [];
-            const paths: [string, ...string[]] = [first, ...others];
-            return [createDiagnostic("group-incomplete", { group: [group].flat(), paths })];
+            return [createDiagnostic("group-incomplete", { group, paths: [first, ...others] })];
         }),
     ];
 }
