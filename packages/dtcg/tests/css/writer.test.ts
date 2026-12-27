@@ -2,7 +2,7 @@ import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { type CSSWriterOptions, toCSSValue, createCSSWriter } from "../../src/css.js";
-import type { DesignTokens, Token } from "../../src/index.js";
+import { type DesignTokens, type Token, readFromMemory } from "../../src/index.js";
 import { color, one, px, themed, tokenAt } from "./css-tokens.js";
 
 function declare(tokens: DesignTokens, options?: CSSWriterOptions, input = {}) {
@@ -127,6 +127,34 @@ describe("createCSSWriter", () => {
             expect(writer.getDeclarations(modes.getPermutation())).toBe(
                 writer.getDeclarations(modes.getPermutation()),
             );
+        });
+
+        it("declares a token once, so a reread's unchanged tokens keep their declarations", () => {
+            const base = (neutral: string) =>
+                JSON.stringify({
+                    color: {
+                        $type: "color",
+                        neutral: { $value: neutral },
+                        brand: { $value: "#e11d48" },
+                        text: { $value: "{color.neutral}" },
+                    },
+                });
+            const before = readFromMemory(
+                { files: { "base.json": base("#fafafc") } },
+                { hexStringColors: true },
+            );
+            const after = before.reread({ "base.json": base("#1c1c22") });
+            const writer = createCSSWriter();
+            const declared = (tokens: DesignTokens) => {
+                const { declarations } = writer.getDeclarations(tokens.getPermutation());
+                return new Map(declarations.map((each) => [each.token.path, each]));
+            };
+            const [was, now] = [declared(before), declared(after)];
+
+            expect(now.get("color.brand")).toBe(was.get("color.brand"));
+            expect(now.get("color.neutral")).not.toBe(was.get("color.neutral"));
+            expect(now.get("color.neutral")?.value).toBe("#1c1c22");
+            expect(now.get("color.text")).not.toBe(was.get("color.text"));
         });
 
         it("lists a token with no value as not written, and writes a reference to it from its value", () => {

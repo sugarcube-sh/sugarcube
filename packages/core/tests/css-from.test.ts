@@ -211,3 +211,38 @@ describe("generateCSS", () => {
         ]);
     });
 });
+
+describe("declaring a reread", () => {
+    const config = fillDefaults({});
+    const read = (ink: string) =>
+        readFromMemory(
+            {
+                files: {
+                    "tokens.json": JSON.stringify({
+                        ...json,
+                        color: { ...json.color, ink: color(ink) },
+                    }),
+                },
+            },
+            createReadOptions(config),
+        );
+    const before = read("#111111");
+    const after = before.reread({
+        "tokens.json": JSON.stringify({ ...json, color: { ...json.color, ink: color("#222222") } }),
+    });
+
+    it("uses the same writer for the same config", () => {
+        expect(declare(after, config).writer).toBe(declare(before, config).writer);
+    });
+
+    it("uses another writer for another config", () => {
+        expect(declare(before, fillDefaults({})).writer).not.toBe(declare(before, config).writer);
+    });
+
+    it("writes the CSS a fresh read of the same files writes", () => {
+        const css = (tokens: typeof before) =>
+            generateCSS(tokens, config, { utilities: false }).variables.map((file) => file.css);
+        declare(before, config);
+        expect(css(after)).toStrictEqual(css(read("#222222")));
+    });
+});

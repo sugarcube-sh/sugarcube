@@ -200,44 +200,45 @@ export function createCSSWriter(options: CSSWriterOptions = {}): CSSWriter {
     const getWriter: GetWriter = (colors) =>
         getOrCompute(writersByColors, colors, () => new ColorModeWriter(colors, options));
     const declarationsByPermutation = new WeakMap<Permutation, CSSDeclarations>();
+    const declaredByToken = new WeakMap<Token, Declared>();
+    const declare = (token: Token) =>
+        getOrCompute(declaredByToken, token, () => declareToken(token, options, getWriter));
 
     return {
         getDeclarations: (permutation) =>
             getOrCompute(declarationsByPermutation, permutation, () =>
-                declarePermutation(permutation, options, getWriter),
+                declarePermutation(permutation, declare),
             ),
         getValue: (token) => (token ? getWriter("components").writeToken(token) : undefined),
     };
 }
 
+type Declared =
+    | { readonly declarations: readonly CSSDeclaration[] }
+    | { readonly undeclared: CSSUndeclared };
+
 function declarePermutation(
     permutation: Permutation,
-    options: CSSWriterOptions,
-    getWriter: GetWriter,
+    declare: (token: Token) => Declared,
 ): CSSDeclarations {
-    const writer = getWriter("components");
     const declarations: CSSDeclaration[] = [];
     const undeclared: CSSUndeclared[] = [];
-
     for (const token of permutation.tokens) {
-        if (isSkipped(token, options)) {
-            undeclared.push({ token, reason: "skipped" });
-            continue;
-        }
-
-        const result = writer.writeToken(token);
-        if (!result) {
-            undeclared.push({ token, reason: "no value" });
-            continue;
-        }
-
-        declarations.push(...declareToken(token, result, options, getWriter));
+        const declared = declare(token);
+        if ("undeclared" in declared) undeclared.push(declared.undeclared);
+        else declarations.push(...declared.declarations);
     }
-
     return { declarations, undeclared };
 }
 
-function declareToken(
+function declareToken(token: Token, options: CSSWriterOptions, getWriter: GetWriter): Declared {
+    if (isSkipped(token, options)) return { undeclared: { token, reason: "skipped" } };
+    const result = getWriter("components").writeToken(token);
+    if (!result) return { undeclared: { token, reason: "no value" } };
+    return { declarations: toDeclarations(token, result, options, getWriter) };
+}
+
+function toDeclarations(
     token: Token,
     result: CSSResult,
     options: CSSWriterOptions,
