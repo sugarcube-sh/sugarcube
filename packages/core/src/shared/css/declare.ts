@@ -61,8 +61,7 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
     const deprecated = polyfill
         ? [createDiagnostic("option-deprecated", { option: 'colorFallbackStrategy: "polyfill"' })]
         : [];
-    const options = createCSSWriterOptions(tokens, config);
-    const writer = createCSSWriter(options);
+    const { options, writer } = getWriter(tokens, config);
     const empty = findNoTokens(tokens);
     if (empty) {
         return {
@@ -107,6 +106,22 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
             ]),
         ],
     };
+}
+
+interface ConfigWriter {
+    options: ReturnType<typeof createCSSWriterOptions>;
+    writer: CSSWriter;
+}
+
+const writers = new WeakMap<InternalConfig, ConfigWriter>();
+
+function getWriter(tokens: DesignTokens, config: InternalConfig): ConfigWriter {
+    const existing = writers.get(config);
+    if (existing) return existing;
+    const options = createCSSWriterOptions(tokens, config);
+    const created = { options, writer: createCSSWriter(options) };
+    writers.set(config, created);
+    return created;
 }
 
 function getDeclaredPermutations(
