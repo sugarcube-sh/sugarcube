@@ -261,7 +261,7 @@ Each site then loads its own file, and you don't need `data-brand` in your HTML:
 <link rel="stylesheet" href="/ocean.css">
 ```
 
-Load only one of these files on a page, because each one sets every variable.
+Load only one of these files on a page, because each one sets every variable. To load a brand's file on top of a shared one instead, set [`redeclare: "dependents"`](#how-much-each-block-writes) on it.
 
 If you have dark mode too, write it to the same file as its brand. With `"*"`, two lines cover every brand:
 
@@ -421,18 +421,50 @@ sugarcube handles this for you: each block also declares again every variable th
 
 `--button-background` is declared again in the dark block, so it works out to the lighter blue on any element with `data-theme="dark"`.
 
-<SiteAside type="note">
-  This makes each block bigger. If your themes are only ever set on `<html>`, you can turn it off for smaller CSS:
+### How much each block writes
 
-  ```ts title="sugarcube.config.ts"
-  export default defineConfig({
-    variables: {
-      redeclareDependents: false,
-    }
-  });
-  ```
+<SiteAside type="tip">
+  If your defaults are on `:root` or `html`, in the same file as your other blocks, you can skip this.
+</SiteAside>
 
-  Then the dark block above declares only `--color-primary`.
+Say your defaults are on `.app`, and you have both brands and themes. Unlike with `:root` or `html`, sugarcube can't be sure `.app` is on every page, so it writes every variable in every block. Ocean's block then includes the light surface, and turns a dark page light. sugarcube warns you when that could happen:
+
+```txt
+`.brand-ocean` and 1 more write every variable
+use `redeclare: "dependents"` if `.app` is always on the page, or `"all"` if it isn't
+```
+
+If your defaults are always on the page, Ocean's block doesn't need to repeat them. Set `redeclare: "dependents"`, and each block writes only what it changes, plus any variable that refers to something it changed. Without that, a button inside Ocean would keep the default color (see [Theming nested elements](#theming-nested-elements)).
+
+```ts title="sugarcube.config.ts"
+variables: {
+  redeclare: "dependents",
+  permutations: [
+    { input: {}, selector: ".app" },
+    { input: { brand: "ocean" }, selector: ".brand-ocean" },
+    { input: { theme: "dark" }, selector: ".dark" },
+  ]
+}
+```
+
+Say Ocean changes `--color-primary`, and `--button-background` refers to it. This is what each setting writes:
+
+<Table>
+| `redeclare` | What Ocean's block writes | Use it when |
+| --- | --- | --- |
+| `"dependents"` | `--color-primary` and `--button-background` | Your defaults are always on the page |
+| `"none"` | `--color-primary` | Your defaults are always on the page, and your themes are only ever set on `<html>` |
+| `"all"` | Every variable | The block has to work without your defaults |
+</Table>
+
+You can also set it on one permutation, which wins over the project's. Here, Forest's file works by itself:
+
+```ts
+{ input: { brand: "forest" }, selector: ":root", path: "dist/forest.css", redeclare: "all" }
+```
+
+<SiteAside type="caution">
+  With `"none"` or `"dependents"`, your defaults have to be on the page, or variables will be missing. Every modifier in your resolver needs a `default` too, so sugarcube knows what to compare with.
 </SiteAside>
 
 ### Keeping part of a page light
@@ -476,7 +508,7 @@ There are two ways to use a brand and a theme on the same page. Pick one, and yo
 <html data-brand="ocean" data-theme="dark">
 ```
 
-**[One attribute for both](#one-attribute-for-both).** Use this when one page shows several brands, and their colors change with the theme. For example, a feed where each card has its own brand color, with a lighter shade in dark mode.
+**[One attribute for both](#one-attribute-for-both).** Use this when a page mixes themes as well as brands, and a brand's colors change with the theme. For example, a dark page with a light section, and cards from several brands in each.
 
 ```html
 <html data-theme="ocean-dark">
@@ -558,7 +590,7 @@ export default defineConfig({
 ```
 
 <SiteAside type="caution">
-  Keep the default block on `:root` or `html`, and don't split these blocks into separate files with [`path`](#separate-files). Otherwise, each brand's block also includes the light surface, so a `.brand-ocean` section inside a `.dark` page turns light again.
+  If your default block isn't on `:root` or `html`, or you split these blocks into separate files with [`path`](#separate-files), set [`redeclare: "dependents"`](#how-much-each-block-writes). Otherwise, each brand's block also includes the light surface, so a `.brand-ocean` section inside a `.dark` page turns light again.
 </SiteAside>
 
 #### Brand colors in dark mode
@@ -694,7 +726,37 @@ Say a dark page has a card for the Ocean brand:
 
 **If a color does depend on both, the card is wrong.** With the tokens from [Brand colors in dark mode](#brand-colors-in-dark-mode), it gets `#1971c2`, Ocean's shade for light mode. Ocean's block can't tell that it's inside a dark page.
 
-There are two ways to fix it:
+There are three ways to fix it:
+
+**Add blocks for a brand inside a theme.** This is best if the whole page has one theme, because your HTML stays the same. Add the last two lines to your config:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    { input: { brand: "*" }, selector: '[data-brand="{brand}"]' },
+    { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
+    { input: { brand: "*", theme: "*" }, selector: '[data-theme="{theme}"] [data-brand="{brand}"]' },
+    { input: { brand: "*", theme: "*" }, selector: '[data-brand="{brand}"][data-theme="{theme}"]' },
+  ]
+}
+```
+
+The first of them is for a brand inside a theme. The output has a block for Ocean inside dark, so the card gets `#74c0fc`:
+
+```css
+[data-theme="dark"] [data-brand="ocean"] {
+  --palette-brand-300: #74c0fc;
+  --palette-brand-600: #1971c2;
+  --color-primary: var(--palette-brand-300);
+}
+```
+
+The second is for a brand and a theme on the same element. Keep it last, so an element's own theme wins over the one it's inside.
+
+<SiteAside type="caution">
+  Don't use this if you put themes inside other themes. An Ocean card in a light section of a dark page is inside both, and CSS uses the later block, not the nearest. Use [one attribute for both](#one-attribute-for-both) instead.
+</SiteAside>
 
 **Repeat the theme on the card.** This is the quickest fix if you only have a few:
 
@@ -706,9 +768,9 @@ There are two ways to fix it:
 
 When the page changes theme, change it on the card too. If you forget the theme on a card, it goes back to the wrong shade.
 
-**Use [one attribute for both](#one-attribute-for-both).** This is better if you have a lot of them. Every card names its brand and theme together, so you can't leave one out.
+**Use [one attribute for both](#one-attribute-for-both).** This is right however you nest them. Every card names its brand and theme together, so you can't leave one out.
 
-You only need this for a brand inside a theme. A theme inside a brand, such as a dark section on an Ocean page, already gets the right shade:
+You only need one of these for a brand inside a theme. A theme inside a brand, such as a dark section on an Ocean page, already gets the right shade:
 
 ```html
 <html data-brand="ocean">

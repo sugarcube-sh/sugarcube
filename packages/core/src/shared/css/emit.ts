@@ -1,16 +1,16 @@
 import type { InternalConfig } from "../../types/config.js";
 import type { AnyDiagnostic } from "../../types/diagnostics.js";
 import type { CSSFileOutput } from "../../types/generate.js";
-import { getCSSBlocks, toCSS } from "@sugarcube-sh/dtcg/css";
+import { type CSSBlock, getCSSBlocks, toCSS } from "@sugarcube-sh/dtcg/css";
 import type { Declarations, DeclaredPermutation } from "./declare.js";
-import { getRedeclareOption } from "./redeclare.js";
+import { findOldRedeclareNames } from "./redeclare.js";
+import { findUnsetRedeclare } from "./redeclare-problems.js";
 
 /**
  * Writes the CSS variables files.
  *
  * Each permutation is a block under its selector, in its own file or in `variables.path`.
- * Each block writes only the values it needs, as `getCSSBlocks` decides. Unless
- * `variables.redeclareDependents` is false, it also writes the values that refer to them.
+ * Each block writes only the values it needs, as `getCSSBlocks` decides from its `redeclare`.
  *
  * @param declared - The variables from `declare`.
  * @param config - The config with its defaults.
@@ -23,28 +23,46 @@ export function emitCSS(
     declared: Declarations,
     config: InternalConfig,
 ): { files: CSSFileOutput; diagnostics: AnyDiagnostic[] } {
-    const { redeclare, renamed } = getRedeclareOption(config);
-    const byFile = new Map<string, DeclaredPermutation[]>();
-    for (const entry of declared.entries) {
-        const inFile = byFile.get(entry.path);
-        if (inFile) inFile.push(entry);
-        else byFile.set(entry.path, [entry]);
+    const { entries } = declared;
+    const blocks = writeBlocks(declared);
+    const blocksByFile = new Map<string, CSSBlock[]>();
+    for (const block of blocks) {
+        const path = block.file ?? config.variables.path;
+        const inFile = blocksByFile.get(path);
+        if (inFile) inFile.push(block);
+        else blocksByFile.set(path, [block]);
     }
-    const files = [...byFile].flatMap(([path, entries]) => {
-        const css = toCSS(
-            getCSSBlocks(
-                declared.tokens,
-                entries.map(({ selector, atRule, input, group }) => ({
-                    input,
-                    selector,
-                    ...(atRule && { atRules: [atRule] }),
-                    ...(group !== undefined && { group }),
-                    redeclare,
-                })),
-                { writer: declared.writer },
-            ),
-        );
+    const files = [...blocksByFile].flatMap(([path, inFile]) => {
+        const css = toCSS(inFile);
         return css ? [{ path, css }] : [];
     });
-    return { files, diagnostics: renamed };
+    return {
+        files,
+        diagnostics: [
+            ...findOldRedeclareNames(config),
+            ...findUnsetRedeclare(entries, blocks, (unsure) => writeBlocks(declared, unsure)),
+        ],
+    };
+}
+
+function writeBlocks(
+    { tokens, writer, entries }: Declarations,
+    onTop?: ReadonlySet<DeclaredPermutation>,
+): CSSBlock[] {
+    return getCSSBlocks(
+        tokens,
+        entries.map((entry) => {
+            const { selector, atRule, input, group, path } = entry;
+            const redeclare = onTop?.has(entry) ? "dependents" : entry.redeclare;
+            return {
+                input,
+                selector,
+                file: path,
+                ...(atRule && { atRules: [atRule] }),
+                ...(group !== undefined && { group }),
+                ...(redeclare !== undefined && { redeclare }),
+            };
+        }),
+        { writer },
+    );
 }

@@ -66,7 +66,7 @@ describe("parseValue, typography", () => {
             },
         );
 
-        it("spec example 37 as printed, which leaves out letterSpacing, since 9.8 is the rule and examples are not", () => {
+        it("spec example 37 as first published, which left out letterSpacing, since 9.8 is the rule and examples are not", () => {
             refuses(
                 {
                     fontFamily: ["Helvetica", "Arial", "sans-serif"],

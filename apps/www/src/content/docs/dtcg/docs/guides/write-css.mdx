@@ -51,6 +51,12 @@ Add a media query, if you need:
 { input: { mode: "dark" }, selector: ":root", atRules: ["@media (prefers-color-scheme: dark)"] }
 ```
 
+If your defaults aren't on `:root` or `html`, dtcg can't be sure they're on the page, so each block writes everything. If your defaults are always on the page, set [`redeclare`](/dtcg/docs/reference/css/#cssblockinput). The block then writes only what it changes, and anything that refers to what it changed:
+
+```ts
+{ input: { mode: "dark" }, selector: ".dark", redeclare: "dependents" }
+```
+
 ## Change the names or values
 
 Pass a [writer](/dtcg/docs/reference/css/#createcsswriter) with your options. Here, every name gets a prefix:

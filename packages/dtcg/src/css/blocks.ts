@@ -1,11 +1,15 @@
 import type { DesignTokens } from "../model/design-tokens.js";
-import type { Input, Permutation } from "../model/permutation.js";
-import type { ResolverContext, ResolverModifier } from "../model/resolver.js";
-import type { Token } from "../model/token.js";
-import { tokenPath } from "../path.js";
-import { findByName } from "../read/resolver/input.js";
-import { canStack } from "./can-stack.js";
+import type { Input } from "../model/permutation.js";
 import { getOrCompute } from "./get-or-compute.js";
+import {
+    type BlockEntry,
+    type LineOnPage,
+    type PageBefore,
+    createPageLookup,
+    getLinesInGroup,
+    indexByName,
+} from "./on-page.js";
+import { createRestateLookup } from "./restate.js";
 import { type CSSDeclaration, type CSSWriter, createCSSWriter } from "./writer.js";
 
 /** One block of custom properties, with its input and selector. */
@@ -48,19 +52,38 @@ export interface CSSBlockInput {
      */
     readonly group?: string | readonly string[];
     /**
-     * When this block gives a custom property a new value, it also writes again the custom
-     * properties that refer to it.
+     * The file the block goes in.
      *
-     * Say a dark block changes `--color-primary`, and `:root` has
-     * `--button-background: var(--color-primary)`. The dark block must write `--button-background`
-     * again. Otherwise buttons in dark keep the light primary.
+     * Each file works on its own, because a page may load it without the others. So the first block
+     * in `ocean.css` writes every custom property, even if `base.css` has most of them already.
      *
-     * If the block only ever matches `<html>`, such as `:root.dark`, you can turn this off.
-     * Everything is already on `<html>`, so nothing needs writing again.
-     *
-     * @default true
+     * If `base.css` is always on the page too, set `redeclare: "dependents"` on the blocks in
+     * `ocean.css`. They then write only what ocean changes, and anything that refers to it.
      */
-    readonly redeclare?: boolean;
+    readonly file?: string;
+    /**
+     * How much the block writes.
+     *
+     * Say your defaults have `--color-primary`, and `--button-background: var(--color-primary)`. A
+     * dark block changes `--color-primary`. With each setting, it writes:
+     *
+     * - `"none"`: only `--color-primary`. A button in a dark section keeps the light color.
+     * - `"dependents"`: `--color-primary` and `--button-background`, so the button is dark too.
+     * - `"all"`: every custom property, so the block works on a page without your defaults.
+     *
+     * Use `"none"` or `"dependents"` only if your defaults are always on the page. Every modifier
+     * needs a `default` too.
+     *
+     * A block with the input `{}` is your defaults, so it writes every custom property with any of
+     * these.
+     *
+     * If you leave it out, the block works like `"dependents"` when an earlier block is on `:root`,
+     * `html` or the same selector. Otherwise, it writes every custom property.
+     *
+     * `true` is the same as leaving it out. `false` is too, but `--button-background` isn't written
+     * again.
+     */
+    readonly redeclare?: "none" | "dependents" | "all" | boolean;
 }
 
 /** A block, with the custom properties it writes. */
@@ -71,6 +94,24 @@ export interface CSSBlock extends CSSBlockInput {
     readonly ruleDeclarations: readonly CSSDeclaration[];
     /** The custom properties whose `@supports` alternatives the block writes. */
     readonly supportsDeclarations: readonly CSSDeclaration[];
+    /**
+     * The other blocks that have to be on the page for this one to work.
+     *
+     * This block leaves out the values those blocks already have. If it writes every custom
+     * property, it doesn't need any other block, and the list is empty.
+     *
+     * With `redeclare: "none"` or `"dependents"`, your defaults have to be on the page, even if none
+     * of your blocks writes them.
+     *
+     * @example
+     * const [root, dark] = getCSSBlocks(tokens, [
+     *     { input: {}, selector: ":root" },
+     *     { input: { mode: "dark" }, selector: ".dark" },
+     * ]);
+     * dark?.reliesOn
+     * // => [{ input: {}, selector: ":root" }]
+     */
+    readonly reliesOn: readonly CSSBlockInput[];
 }
 
 /**
@@ -78,7 +119,8 @@ export interface CSSBlock extends CSSBlockInput {
  *
  * Each block writes only the values it needs:
  *
- * - values that differ from an earlier block it always sits inside, such as `:root`;
+ * - values that differ from an earlier block it always sits inside, such as `:root`. If your defaults
+ *   are on another selector, set {@link CSSBlockInput.redeclare | redeclare};
  * - values another block changes, so it still works inside that block. A `.light` block writes the
  *   light background because `.dark` changes it, so a light section works on a dark page.
  *
@@ -89,7 +131,8 @@ export interface CSSBlock extends CSSBlockInput {
  * @param blocks - Each block's input and selector, such as `{ input: {}, selector: ":root" }`.
  * @param options - The writer to use, from {@link createCSSWriter}. Without one, it uses a writer
  * with no settings.
- * @throws {@link PermutationError} If a block's input names a permutation the tokens don't have.
+ * @throws {@link PermutationError} If a block's input names a permutation the tokens don't have, or
+ * if `redeclare` is `"none"` or `"dependents"` and the tokens don't have the default permutation.
  *
  * @see {@link https://github.com/sugarcube-sh/sugarcube/tree/main/packages/dtcg#write-a-stylesheet | Write a stylesheet, in the README}
  *
@@ -119,235 +162,86 @@ export function getCSSBlocks(
     blocks: readonly CSSBlockInput[],
     { writer = createCSSWriter() }: { writer?: CSSWriter } = {},
 ): CSSBlock[] {
-    const blocksWithDeclarations = blocks.map((each) => {
-        const permutation = tokens.getPermutation(each.input);
+    const entries = blocks.map((given): BlockEntry => {
+        const permutation = tokens.getPermutation(given.input);
         const { declarations } = writer.getDeclarations(permutation);
-        return {
-            ...each,
-            permutation,
-            declarations,
-            inGroup: getDeclarationsInGroup(declarations, each.group),
-        };
+        return { given, permutation, declarations, inGroup: getLinesInGroup(declarations, given) };
     });
-    const pathsByModifier = allPathsByModifier(blocksWithDeclarations);
-    const blocksByNameAndValue = groupByNameAndValue(blocksWithDeclarations);
-    const indexByName = createNameIndex();
-    const result: CSSBlock[] = [];
-    for (const [index, entry] of blocksWithDeclarations.entries()) {
-        const { permutation, inGroup, ...block } = entry;
-        const covering = new Set<BlockWithDeclarations>(
-            blocksWithDeclarations.filter((from) => covers(from, entry)),
-        );
-        const earlier = blocksWithDeclarations.slice(0, index).filter((from) => covering.has(from));
-        const getInEffect = createInEffectLookup(earlier, indexByName);
-        const isDisputed = ({ name, value }: CSSDeclaration) => {
-            for (const [other, from] of blocksByNameAndValue.get(name) ?? []) {
-                if (other !== value && from.some((each) => !covering.has(each))) return true;
-            }
-            return false;
-        };
-        const isDecidedByThisBlock = createDecidedByThisBlockCheck(
-            block.input,
-            permutation,
-            pathsByModifier,
-        );
-        const ruleDeclarations = chooseRuleDeclarations(
-            entry,
-            getInEffect,
-            (line) => isDecidedByThisBlock(line.token) && isDisputed(line),
-            indexByName,
-        );
-        const supportsDeclarations = chooseSupportsDeclarations(
-            inGroup,
-            ruleDeclarations,
-            getInEffect,
-        );
-        result.push({ ...block, ruleDeclarations, supportsDeclarations });
-    }
-    return result;
+    const getDefaults = () => writer.getDeclarations(tokens.getPermutation()).declarations;
+    const getPageBefore = createPageLookup(entries, getDefaults);
+    const getMustRestate = createRestateLookup(entries, getDefaults);
+
+    return entries.map((entry) => writeBlock(entry, getPageBefore(entry), getMustRestate(entry)));
 }
 
-type BlockWithDeclarations = CSSBlockInput & {
-    readonly declarations: readonly CSSDeclaration[];
-    readonly inGroup: readonly CSSDeclaration[];
-};
-
-type GetInEffect = (
-    name: string,
-) => { line: CSSDeclaration; from: BlockWithDeclarations } | undefined;
-
-type IndexByName = (declarations: readonly CSSDeclaration[]) => Map<string, CSSDeclaration>;
-
-function getDeclarationsInGroup(
-    declarations: readonly CSSDeclaration[],
-    group: CSSBlockInput["group"],
-): readonly CSSDeclaration[] {
-    if (group === undefined) return declarations;
-    const groups = [group].flat();
-    return declarations.filter(({ token }) =>
-        groups.some((each) => tokenPath.relative(each, token.path) !== undefined),
-    );
-}
-
-function createNameIndex(): IndexByName {
-    const indexes = new Map<readonly CSSDeclaration[], Map<string, CSSDeclaration>>();
-    return (declarations) =>
-        getOrCompute(
-            indexes,
-            declarations,
-            () => new Map(declarations.map((line) => [line.name, line])),
-        );
-}
-
-function createInEffectLookup(
-    earlier: readonly BlockWithDeclarations[],
-    indexByName: IndexByName,
-): GetInEffect {
-    const latestFirst = earlier
-        .toReversed()
-        .map((from) => ({ from, byName: indexByName(from.inGroup) }));
-    return (name) => {
-        for (const { from, byName } of latestFirst) {
-            const line = byName.get(name);
-            if (line) return { line, from };
-        }
-        return undefined;
+function writeBlock(
+    entry: BlockEntry,
+    page: PageBefore,
+    mustRestate: (line: CSSDeclaration) => boolean,
+): CSSBlock {
+    const ruleDeclarations = chooseRuleDeclarations(entry, page, mustRestate);
+    const reliesOn = page.blocks.filter((each) => sharesNames(each, entry));
+    return {
+        ...entry.given,
+        declarations: entry.declarations,
+        ruleDeclarations,
+        supportsDeclarations: chooseSupportsDeclarations(entry, page, ruleDeclarations),
+        reliesOn: reliesOn.map(({ given }) => given),
     };
-}
-
-function groupByNameAndValue(
-    blocks: readonly BlockWithDeclarations[],
-): Map<string, Map<string, BlockWithDeclarations[]>> {
-    const blocksByNameAndValue = new Map<string, Map<string, BlockWithDeclarations[]>>();
-    for (const block of blocks) {
-        for (const { name, value } of block.inGroup) {
-            const byValue = blocksByNameAndValue.get(name);
-            const withValue = byValue?.get(value);
-            if (withValue) withValue.push(block);
-            else if (byValue) byValue.set(value, [block]);
-            else blocksByNameAndValue.set(name, new Map([[value, [block]]]));
-        }
-    }
-    return blocksByNameAndValue;
 }
 
 function chooseRuleDeclarations(
-    block: BlockWithDeclarations,
-    getInEffect: GetInEffect,
+    { given: { redeclare }, declarations, inGroup }: BlockEntry,
+    page: PageBefore,
     mustRestate: (line: CSSDeclaration) => boolean,
-    indexByName: IndexByName,
 ): CSSDeclaration[] {
+    const mustWrite = (line: CSSDeclaration, earlier: CSSDeclaration | undefined) =>
+        hasChanged(earlier, line) || mustRestate(line);
+
     const changed: CSSDeclaration[] = [];
-    const unchanged: { line: CSSDeclaration; from: BlockWithDeclarations }[] = [];
-    for (const line of block.inGroup) {
-        const inEffect = getInEffect(line.name);
-        if (!inEffect || hasChanged(inEffect.line, line) || mustRestate(line)) changed.push(line);
-        else if (line.dependencies.length > 0) unchanged.push({ line, from: inEffect.from });
+    const unchanged: { line: CSSDeclaration; onPage: readonly LineOnPage[] }[] = [];
+    for (const line of inGroup) {
+        const onPage = page.getLines(line.name);
+        if (onPage.length === 0 || onPage.some((each) => mustWrite(line, each.line))) {
+            changed.push(line);
+        } else if (line.dependencies.length > 0) {
+            unchanged.push({ line, onPage });
+        }
     }
-    if (block.redeclare === false) return changed;
-    const affectedSince = new Map<BlockWithDeclarations, Set<string>>();
-    const findAffectedSince = (from: BlockWithDeclarations) => {
-        const earlierByName = indexByName(from.declarations);
-        const changedSince = block.declarations.filter(
-            (line) => hasChanged(earlierByName.get(line.name), line) || mustRestate(line),
-        );
-        return findDependents(block.declarations, changedSince);
-    };
-    const outdated = unchanged.filter(({ line, from }) =>
-        getOrCompute(affectedSince, from, () => findAffectedSince(from)).has(line.token.path),
+    if (redeclare === false || redeclare === "none") return changed;
+
+    const affectedSince = new Map<readonly CSSDeclaration[], Set<string>>();
+    const getAffectedSince = (earlier: readonly CSSDeclaration[]) =>
+        getOrCompute(affectedSince, earlier, () => {
+            const before = indexByName(earlier);
+            const changes = declarations.filter((line) => mustWrite(line, before.get(line.name)));
+            return findDependents(declarations, changes);
+        });
+    const dependents = unchanged.filter(({ line, onPage }) =>
+        onPage.some((each) => getAffectedSince(each.declarations).has(line.token.path)),
     );
-    return [...changed, ...outdated.map(({ line }) => line)];
+    return [...changed, ...dependents.map(({ line }) => line)];
 }
 
 function chooseSupportsDeclarations(
-    inGroup: readonly CSSDeclaration[],
+    { inGroup }: BlockEntry,
+    page: PageBefore,
     ruleDeclarations: readonly CSSDeclaration[],
-    getInEffect: GetInEffect,
 ): CSSDeclaration[] {
-    const declared = new Set(ruleDeclarations.map(({ name }) => name));
-    return inGroup.filter((line) => needsSupports(line, declared, getInEffect));
-}
-
-function needsSupports(
-    line: CSSDeclaration,
-    declared: Set<string>,
-    getInEffect: GetInEffect,
-): boolean {
-    if (line.supports === undefined) return false;
-    if (declared.has(line.name)) return true;
-    return !sameSupports(getInEffect(line.name)?.line.supports, line.supports);
-}
-
-function covers(earlier: CSSBlockInput, later: CSSBlockInput): boolean {
-    const reach = [earlier.selector].flat();
-    const target = [later.selector].flat();
-    const everyElement =
-        reach.includes(":root") ||
-        reach.includes("html") ||
-        target.every((each) => reach.includes(each));
-    return everyElement && coversAtRules(earlier.atRules ?? [], later.atRules ?? []);
-}
-
-function coversAtRules(earlier: readonly string[], later: readonly string[]): boolean {
-    if (earlier.length === 0) return true;
-    if (earlier.length === later.length && earlier.every((each, index) => each === later[index])) {
-        return true;
-    }
-    return earlier.length === 1 && later.length === 1 && canStack(earlier[0], later[0]);
-}
-
-function allPathsByModifier(
-    blocks: readonly { declarations: readonly CSSDeclaration[] }[],
-): Map<ResolverModifier, Set<string>> {
-    const pathsByModifier = new Map<ResolverModifier, Set<string>>();
-    for (const { declarations } of blocks) {
-        for (const { token } of declarations) {
-            for (const { source } of token.definitions) {
-                const { modifier } = source;
-                if (!modifier) continue;
-                const paths = pathsByModifier.get(modifier);
-                if (paths) paths.add(token.path);
-                else pathsByModifier.set(modifier, new Set([token.path]));
-            }
-        }
-    }
-    return pathsByModifier;
-}
-
-function createDecidedByThisBlockCheck(
-    input: Input,
-    permutation: Permutation,
-    pathsByModifier: Map<ResolverModifier, Set<string>>,
-): (token: Token) => boolean {
-    const named = Object.keys(input);
-    const decided = permutation.contexts.filter(
-        ({ modifier }) => findByName(named, modifier.name, (each) => each) !== undefined,
-    );
-    if (decided.length === permutation.contexts.length) return () => true;
-    const isDecided = (modifier: ResolverModifier) =>
-        decided.some((context) => context.modifier === modifier);
-    const pathsChangedBy = (isIncluded: (modifier: ResolverModifier) => boolean) =>
-        [...pathsByModifier].filter(([modifier]) => isIncluded(modifier)).map(([, paths]) => paths);
-    const changedByOwnModifiers = pathsChangedBy(isDecided);
-    const changedByOtherModifiers = pathsChangedBy((modifier) => !isDecided(modifier));
-    return (token) => {
-        if (isWrittenBy(token, decided)) return true;
-        const { path } = token;
+    const inRule = new Set(ruleDeclarations.map(({ name }) => name));
+    return inGroup.filter((line) => {
+        const { name, supports } = line;
+        if (!supports) return false;
         return (
-            changedByOwnModifiers.some((paths) => paths.has(path)) &&
-            !changedByOtherModifiers.some((paths) => paths.has(path))
+            inRule.has(name) ||
+            page.getLines(name).some((each) => !sameSupports(each.line.supports, supports))
         );
-    };
+    });
 }
 
-function isWrittenBy(token: Token, contexts: readonly ResolverContext[]): boolean {
-    return token.definitions.some(({ source }) =>
-        source.contexts?.some((written) =>
-            contexts.some(
-                ({ modifier, name }) => written.modifier === modifier && written.name === name,
-            ),
-        ),
-    );
+function sharesNames(one: BlockEntry, other: BlockEntry): boolean {
+    const names = indexByName(one.inGroup);
+    return other.inGroup.some(({ name }) => names.has(name));
 }
 
 function hasChanged(earlier: CSSDeclaration | undefined, line: CSSDeclaration): boolean {

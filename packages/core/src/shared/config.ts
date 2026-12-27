@@ -76,6 +76,7 @@ export function fillDefaultsWithDirs(
                     DEFAULT_CONFIG.variables.transforms.colorFallbackStrategy,
             },
             permutations: userConfig.variables?.permutations,
+            redeclare: userConfig.variables?.redeclare,
             redeclareDependents: userConfig.variables?.redeclareDependents,
             propagateDependents: userConfig.variables?.propagateDependents,
         },

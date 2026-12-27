@@ -877,21 +877,32 @@ describe("emitCSS", () => {
             );
         });
 
-        it("reading the old name, propagateDependents, with a warning naming the new one", () => {
-            const renamed = "`propagateDependents` is now `redeclareDependents`";
-            const off = emitted({ propagateDependents: false });
-            expect(off.files[0]?.css).toContain('[data-theme="dark"] {\n    --brand: #0ea5e9;\n}');
-            expect(
-                off.diagnostics.map(({ kind, severity, message, help }) => [
-                    kind,
-                    severity,
-                    message,
-                    help,
-                ]),
-            ).toStrictEqual([["option-renamed", "warning", renamed, undefined]]);
-            expect(emitted({ propagateDependents: true }).files[0]?.css).toBe(cssFor(files));
-            expect(emitted({}).diagnostics).toStrictEqual([]);
-        });
+        it.each(["redeclareDependents", "propagateDependents"])(
+            "reading the old name, %s, with a warning naming the new one",
+            (name) => {
+                const renamed = `\`${name}\` is now \`redeclare\``;
+                const off = emitted({ [name]: false });
+                expect(off.files[0]?.css).toContain(
+                    '[data-theme="dark"] {\n    --brand: #0ea5e9;\n}',
+                );
+                expect(
+                    off.diagnostics.map(({ kind, severity, message, help }) => [
+                        kind,
+                        severity,
+                        message,
+                        help,
+                    ]),
+                ).toStrictEqual([
+                    ["option-renamed", "warning", renamed, 'use `redeclare: "none"`'],
+                ]);
+                const on = emitted({ [name]: true });
+                expect(on.files[0]?.css).toBe(cssFor(files));
+                expect(on.diagnostics.map(({ help }) => help)).toStrictEqual([
+                    "leave it out: `true` is the default",
+                ]);
+                expect(emitted({}).diagnostics).toStrictEqual([]);
+            },
+        );
     });
 
     describe("with polyfill, writes each color a browser may lack as its hex, and the color itself where supported", () => {
@@ -2391,6 +2402,27 @@ describe("a permutation with a group", () => {
             leftOut(withBorder, { permutations: [...permutations, look("border")] }),
         ).toStrictEqual([]);
         expect(leftOut(withBorder, { permutations, redeclareDependents: false })).toStrictEqual([]);
+    });
+
+    it("warns when a group that has to work on its own refers to a token only the defaults have", () => {
+        const permutations = [{ input: {}, selector: ":root" }, look("color")];
+        expect(leftOut(files, { permutations, redeclare: "dependents" })).toStrictEqual([]);
+        expect(
+            leftOut(files, { permutations: [look("color")], redeclare: "dependents" }),
+        ).toStrictEqual([]);
+        expect(leftOut(files, { permutations, redeclare: "all" })).toStrictEqual([
+            [
+                "warning",
+                "`group` leaves out `palette.navy` and 1 more",
+                'use `group: ["color", "palette"]`',
+            ],
+        ]);
+        expect(
+            leftOut(files, {
+                permutations: [...permutations, look("palette")],
+                redeclare: "all",
+            }),
+        ).toStrictEqual([]);
     });
 
     it("suggests the parent alone when a group leaves out a token beside it", () => {

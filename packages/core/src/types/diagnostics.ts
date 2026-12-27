@@ -66,7 +66,8 @@ export interface SugarcubeDiagnosticDetailByKind {
     "group-not-found": { group: string };
     "group-incomplete": { group: string[]; paths: [string, ...string[]] };
     "fluid-text-zoom": { from: number; to: number };
-    "option-renamed": { from: string; to: string };
+    "option-renamed": { from: string; to: string; help: string };
+    "redeclare-unset": { selectors: [string, ...string[]]; defaults: string };
     "option-deprecated": { option: string } & Partial<UtilityEntry>;
     "fallback-missing": { colorSpace: ColorSpace };
     "same-variable-name": { name: string; paths: [string, string] };

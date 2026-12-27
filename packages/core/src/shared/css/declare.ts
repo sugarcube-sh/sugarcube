@@ -17,7 +17,7 @@ import {
 } from "../diagnostics.js";
 import { findGroupProblems, getPathsInGroup } from "./groups.js";
 import { findFallbacks } from "./polyfill.js";
-import { getRedeclareOption } from "./redeclare.js";
+import { getRedeclare, needsDefaults } from "./redeclare.js";
 import { findTextZoomProblems } from "./text-zoom.js";
 import { createCSSWriterOptions } from "./writer-options.js";
 
@@ -73,13 +73,18 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
         };
     }
     const configured = config.variables.permutations ?? [];
-    const required = configured.length === 0 ? findDefaultRequired(tokens) : undefined;
+    const required =
+        configured.length === 0 || needsDefaults(config) ? findDefaultRequired(tokens) : undefined;
     if (required) {
         return {
             tokens,
             writer,
             entries: [],
-            diagnostics: [...tokens.diagnostics, required, ...deprecated],
+            diagnostics: [
+                ...tokens.diagnostics.filter((each) => !isAboutAddedInput(each, configured)),
+                required,
+                ...deprecated,
+            ],
         };
     }
 
@@ -95,7 +100,7 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
             ...tokens.diagnostics,
             ...deprecated,
             ...findDefaultsNotFirst(entries),
-            ...findGroupProblems(entries, getRedeclareOption(config)),
+            ...findGroupProblems(entries, findPermutation(tokens, {})),
             ...locateProblems(tokens, [
                 ...findTextZoomProblems(
                     permutations,
@@ -125,6 +130,7 @@ function getDeclaredPermutations(
                 selector: toSelector(input),
                 input,
                 path: config.variables.path,
+                redeclare: getRedeclare(config),
                 declared: writer.getDeclarations(permutation),
             };
         });
@@ -137,6 +143,7 @@ function getDeclaredPermutations(
                 ...listed,
                 permutation,
                 path: listed.path ?? config.variables.path,
+                redeclare: getRedeclare(config, listed),
                 declared: writer.getDeclarations(permutation),
                 ...(listed.group !== undefined && {
                     pathsInGroup: getPathsInGroup(permutation, listed.group),
@@ -158,7 +165,7 @@ function findDefaultsNotFirst(toWrite: DeclaredPermutation[]): AnyDiagnostic[] {
     });
 }
 
-function formatSelector(selector: string | readonly string[]): string {
+export function formatSelector(selector: string | readonly string[]): string {
     return typeof selector === "string" ? selector : selector.join(", ");
 }
 
@@ -205,6 +212,13 @@ function findDefaultRequired(tokens: DesignTokens): AnyDiagnostic | undefined {
         }),
         span: first.span,
     };
+}
+
+function isAboutAddedInput(
+    diagnostic: AnyDiagnostic,
+    configured: readonly PermutationConfig[],
+): boolean {
+    return diagnostic.kind === "input-invalid" && diagnostic.detail.input >= configured.length;
 }
 
 function findMissingHex(

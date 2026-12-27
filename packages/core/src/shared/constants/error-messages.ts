@@ -56,6 +56,16 @@ const diagnosticMessages: { [K in SugarcubeDiagnosticKind]: DiagnosticMessage<K>
     "option-renamed": {
         severity: "warning",
         message: ({ from, to }) => `\`${from}\` is now \`${to}\``,
+        help: ({ help }) => help,
+    },
+    "redeclare-unset": {
+        severity: "warning",
+        message: ({ selectors: [first, ...others] }) =>
+            others.length > 0
+                ? `${quote(first)} and ${others.length} more write every variable`
+                : `${quote(first)} writes every variable`,
+        help: ({ defaults }) =>
+            `use \`redeclare: "dependents"\` if ${quote(defaults)} is always on the page, or \`"all"\` if it isn't`,
     },
     "option-deprecated": {
         severity: "warning",
