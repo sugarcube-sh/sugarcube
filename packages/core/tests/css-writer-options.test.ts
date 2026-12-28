@@ -61,9 +61,7 @@ describe("createCSSWriterOptions", () => {
     it("writes each token as the build does, fluid as clamp() and references as var()", () => {
         const writer = createCSSWriter(createCSSWriterOptions(tokens, config));
         const named = (permutation: typeof light) =>
-            writer
-                .getDeclarations(permutation)
-                .declarations.map(({ name, value }) => `${name}: ${value}`);
+            writer.getDeclarations(permutation).map(({ name, value }) => `${name}: ${value}`);
         expect(named(light)).toStrictEqual([
             "--color-neutral-50: oklch(0.986 0.002 258)",
             "--color-neutral-900: oklch(0.245 0.013 258)",
@@ -91,7 +89,7 @@ describe("createCSSWriterOptions", () => {
             variables: { path: "variables.css", prefix: "ds", case: "kebab", delimiter: "_" },
         });
         const writer = createCSSWriter(createCSSWriterOptions(tokens, named));
-        expect(writer.getDeclarations(light).declarations.map(({ name }) => name)).toContain(
+        expect(writer.getDeclarations(light).map(({ name }) => name)).toContain(
             "--ds_color_text_default",
         );
     });

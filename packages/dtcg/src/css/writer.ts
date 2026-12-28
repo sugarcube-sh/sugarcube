@@ -127,19 +127,13 @@ export interface CSSUndeclared {
     readonly reason: "skipped" | "no value";
 }
 
-/** A permutation's custom properties, and the tokens that have none. */
-export interface CSSDeclarations {
-    readonly declarations: readonly CSSDeclaration[];
-    readonly undeclared: readonly CSSUndeclared[];
-}
-
-/** What {@link CSSWriter.getDeclarationsDifferentFrom} compares and gives. */
+/** What {@link CSSWriter.getDeclarationsDifferentFrom} compares and returns. */
 export interface DifferenceOptions {
     /**
      * Which tokens to compare.
      *
-     * A token it returns `false` for doesn't count as different. It's still given if it refers to a
-     * token that does.
+     * A token it returns `false` for doesn't count as different. Its custom property is still
+     * returned if it refers to a token that does.
      *
      * @example
      * // Compare only the colors
@@ -147,7 +141,7 @@ export interface DifferenceOptions {
      */
     readonly compare?: (token: Token) => boolean;
     /**
-     * Whether to give the custom properties that refer to a different one.
+     * Whether to return the custom properties that refer to a different one.
      *
      * @default true
      */
@@ -162,20 +156,28 @@ export interface DifferenceOptions {
  */
 export interface CSSWriter {
     /**
-     * Gives every custom property a permutation declares, in token order.
+     * Returns every custom property a permutation declares, in token order.
+     *
+     * A token you skip, or one with no value, isn't in the list. {@link CSSWriter.getUndeclared}
+     * returns those.
      *
      * @param permutation - A permutation, such as `tokens.getPermutation({ mode: "dark" })`.
+     *
+     * @example
+     * // Everything dark declares
+     * writer.getDeclarations(dark).map(({ name }) => name)
+     * // => ["--color-blue-500", "--color-blue-300", "--color-primary", "--button-background"]
      */
-    getDeclarations(permutation: Permutation): CSSDeclarations;
+    getDeclarations(permutation: Permutation): readonly CSSDeclaration[];
     /**
-     * Gives the custom properties a permutation needs on a page that has others.
+     * Returns the custom properties a permutation needs on a page that has others.
      *
      * Those are the ones whose value differs from any of the others, and the ones that refer to
-     * them with `var()`.
+     * them with `var()`. They're in token order.
      *
      * @param permutation - A permutation, such as `tokens.getPermutation({ mode: "dark" })`.
      * @param others - The permutations to compare with, such as `[light]`. If a dark section can sit
-     * inside a high-contrast page too, give both: `[light, contrast]`.
+     * inside a high-contrast page too, pass both: `[light, contrast]`.
      * @param options - Which tokens to compare, and whether to include what refers to them.
      *
      * @example
@@ -189,7 +191,19 @@ export interface CSSWriter {
         options?: DifferenceOptions,
     ): readonly CSSDeclaration[];
     /**
-     * Gives one token's value as this writer writes it.
+     * Returns the tokens in a permutation that declare nothing, and why.
+     *
+     * @param permutation - A permutation, such as `tokens.getPermutation({ mode: "dark" })`.
+     *
+     * @example
+     * // skip leaves out color.primary
+     * const writer = createCSSWriter({ skip: (token) => token.path === "color.primary" });
+     * writer.getUndeclared(dark).map(({ token, reason }) => [token.path, reason])
+     * // => [["color.primary", "skipped"]]
+     */
+    getUndeclared(permutation: Permutation): readonly CSSUndeclared[];
+    /**
+     * Returns one token's value as this writer writes it.
      *
      * It returns `undefined` for no token, or a token with no value.
      *
@@ -229,7 +243,7 @@ interface DeclarationFields {
 /**
  * Makes a CSS writer with your own settings.
  *
- * Pass what it returns to {@link toCSS}.
+ * To write a stylesheet, pass its declarations to {@link toCSS}.
  *
  * @param options - How to name, write and leave out tokens, such as `{ naming: { prefix: "ds" } }`.
  *
@@ -242,26 +256,33 @@ export function createCSSWriter(options: CSSWriterOptions = {}): CSSWriter {
     const writersByColors = new Map<Colors, ColorModeWriter>();
     const getWriter: GetWriter = (colors) =>
         getOrCompute(writersByColors, colors, () => new ColorModeWriter(colors, options));
-    const declarationsByPermutation = new WeakMap<Permutation, CSSDeclarations>();
+    const declaredByPermutation = new WeakMap<Permutation, DeclaredTokens>();
     const declaredByToken = new WeakMap<Token, Declared>();
     const declare = (token: Token) =>
         getOrCompute(declaredByToken, token, () => declareToken(token, options, getWriter));
 
-    const getDeclarations = (permutation: Permutation) =>
-        getOrCompute(declarationsByPermutation, permutation, () =>
+    const declareTokens = (permutation: Permutation) =>
+        getOrCompute(declaredByPermutation, permutation, () =>
             declarePermutation(permutation, declare),
         );
+    const getDeclarations = (permutation: Permutation) => declareTokens(permutation).declarations;
 
     return {
         getDeclarations,
         getDeclarationsDifferentFrom: (permutation, others, differenceOptions) =>
             findDifferent(
-                getDeclarations(permutation).declarations,
-                others.map((each) => getDeclarations(each).declarations),
+                getDeclarations(permutation),
+                others.map(getDeclarations),
                 differenceOptions,
             ),
+        getUndeclared: (permutation) => declareTokens(permutation).undeclared,
         getValue: (token) => (token ? getWriter("components").writeToken(token) : undefined),
     };
+}
+
+interface DeclaredTokens {
+    readonly declarations: readonly CSSDeclaration[];
+    readonly undeclared: readonly CSSUndeclared[];
 }
 
 type Declared =
@@ -271,7 +292,7 @@ type Declared =
 function declarePermutation(
     permutation: Permutation,
     declare: (token: Token) => Declared,
-): CSSDeclarations {
+): DeclaredTokens {
     const declarations: CSSDeclaration[] = [];
     const undeclared: CSSUndeclared[] = [];
     for (const token of permutation.tokens) {

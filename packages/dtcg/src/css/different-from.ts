@@ -2,43 +2,44 @@ import { getOrCompute } from "./get-or-compute.js";
 import type { CSSDeclaration, DifferenceOptions } from "./writer.js";
 
 type Lines = readonly CSSDeclaration[];
+type Positions = readonly number[];
 
 export function findDifferent(
     lines: Lines,
     others: readonly Lines[],
     { compare, dependents = true }: DifferenceOptions = {},
 ): Lines {
-    const different = new Set<CSSDeclaration>();
+    const isWritten = new Uint8Array(lines.length);
     for (const other of new Set(others)) {
-        for (const line of findDifferences(lines, other)) different.add(line);
+        for (const position of findDifferences(lines, other)) isWritten[position] = 1;
     }
     if (compare) {
-        for (const line of different) if (!compare(line.token)) different.delete(line);
+        lines.forEach(({ token }, position) => {
+            if (isWritten[position] && !compare(token)) isWritten[position] = 0;
+        });
     }
-    if (different.size === 0) return [];
-    if (!dependents) return lines.filter((line) => different.has(line));
-
-    const paths = new Set(Array.from(different, ({ token }) => token.path));
-    addDependents(lines, paths);
-    return lines.filter((line) => different.has(line) || paths.has(line.token.path));
+    if (dependents) addDependents(lines, isWritten);
+    return lines.filter((_, position) => isWritten[position]);
 }
 
-const differencesByLines = new WeakMap<Lines, WeakMap<Lines, Lines>>();
+const differencesByLines = new WeakMap<Lines, WeakMap<Lines, Positions>>();
 
-function findDifferences(lines: Lines, other: Lines): Lines {
+function findDifferences(lines: Lines, other: Lines): Positions {
     if (lines === other) return [];
     const differences = getOrCompute(differencesByLines, lines, () => new WeakMap());
     return getOrCompute(differences, other, () =>
-        lines.filter((line, index) => !isSameLine(line, findLine(other, line, index))),
+        lines.flatMap((line, position) =>
+            isSameLine(line, findLine(other, line, position)) ? [] : [position],
+        ),
     );
 }
 
 function findLine(
     lines: Lines,
     { name }: CSSDeclaration,
-    expectedIndex: number,
+    expectedPosition: number,
 ): CSSDeclaration | undefined {
-    const expected = lines[expectedIndex];
+    const expected = lines[expectedPosition];
     return expected?.name === name ? expected : indexByName(lines).get(name);
 }
 
@@ -63,23 +64,36 @@ function isSameLine(line: CSSDeclaration, other: CSSDeclaration | undefined): bo
     );
 }
 
-function addDependents(lines: Lines, paths: Set<string>): void {
-    const dependentsByPath = getOrCompute(dependentsByLines, lines, () => indexDependents(lines));
-    for (const path of paths) {
-        for (const dependent of dependentsByPath.get(path) ?? []) paths.add(dependent);
+function addDependents(lines: Lines, isWritten: Uint8Array): void {
+    const dependentsByPosition = getOrCompute(dependentsByLines, lines, () =>
+        findDependents(lines),
+    );
+    const waiting: number[] = [];
+    isWritten.forEach((written, position) => {
+        if (written) waiting.push(position);
+    });
+    const isFollowed = new Set<Positions>();
+    for (const position of waiting) {
+        const dependents = dependentsByPosition[position];
+        if (!dependents || isFollowed.has(dependents)) continue;
+        isFollowed.add(dependents);
+        for (const dependent of dependents) {
+            isWritten[dependent] = 1;
+            waiting.push(dependent);
+        }
     }
 }
 
-const dependentsByLines = new WeakMap<Lines, ReadonlyMap<string, readonly string[]>>();
+const dependentsByLines = new WeakMap<Lines, readonly (Positions | undefined)[]>();
 
-function indexDependents(lines: Lines): ReadonlyMap<string, readonly string[]> {
-    const dependentsByPath = new Map<string, string[]>();
-    for (const { token, dependencies } of lines) {
+function findDependents(lines: Lines): readonly (Positions | undefined)[] {
+    const dependentsByPath = new Map<string, number[]>();
+    lines.forEach(({ dependencies }, position) => {
         for (const { path } of dependencies) {
             const dependents = dependentsByPath.get(path);
-            if (dependents) dependents.push(token.path);
-            else dependentsByPath.set(path, [token.path]);
+            if (dependents) dependents.push(position);
+            else dependentsByPath.set(path, [position]);
         }
-    }
-    return dependentsByPath;
+    });
+    return lines.map(({ token }) => dependentsByPath.get(token.path));
 }

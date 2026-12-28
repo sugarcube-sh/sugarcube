@@ -53,7 +53,7 @@ function findLeftOut(
     entries: readonly DeclaredPermutation[],
     defaults: Permutation | undefined,
 ): string[] {
-    const { permutation, declared, redeclare = true } = entry;
+    const { permutation, declarations, redeclare = true } = entry;
     const isInGroup = ({ path }: { path: string }) => writesToken(entry, path);
     const applied = entries
         .filter((each) =>
@@ -70,12 +70,12 @@ function findLeftOut(
     const isUpToDate = (token: Token) =>
         changedFromDefaults?.has(token) === false ||
         applied.some(({ each, changed }) => !changed.has(token) && writesToken(each, token.path));
-    const leftOut = [...new Set(declared.declarations.map(({ token }) => token))].filter(
+    const leftOut = [...new Set(declarations.map(({ token }) => token))].filter(
         (token) => !isInGroup(token) && !isUpToDate(token),
     );
     if (leftOut.length === 0) return [];
 
-    const needed = findNeeded(declared.declarations, isInGroup);
+    const needed = findNeeded(declarations, isInGroup);
     const isOutdated = ({ path }: Token) =>
         (redeclare === true || redeclare === "dependents") &&
         entries.some((each) => writesToken(each, path)) &&

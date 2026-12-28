@@ -12,7 +12,6 @@ export {
 } from "./css/value.js";
 export {
     type CSSDeclaration,
-    type CSSDeclarations,
     type CSSFallback,
     type CSSUndeclared,
     type CSSTemplate,

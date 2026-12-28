@@ -13,7 +13,7 @@ const contrast = tokens.getPermutation({ mode: "contrast" });
 const ocean = tokens.getPermutation({ brand: "ocean" });
 
 const css = toCSS([
-    { selector: ":root", declarations: writer.getDeclarations(defaults).declarations },
+    { selector: ":root", declarations: writer.getDeclarations(defaults) },
     {
         selector: '[data-mode="dark"]',
         declarations: writer.getDeclarationsDifferentFrom(dark, [defaults, contrast]),

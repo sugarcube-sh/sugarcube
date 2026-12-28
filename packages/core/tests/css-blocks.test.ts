@@ -53,6 +53,46 @@ describe("getCSSBlocks", () => {
         expect(written(later)).toStrictEqual(["--color-ink: #eeeeee"]);
     });
 
+    it("leaves out a token an earlier block wrote, when another theme doesn't have that token", () => {
+        const brands = read({
+            "tokens.resolver.json": {
+                version: "2025.10",
+                resolutionOrder: [
+                    { type: "set", name: "base", sources: [palette] },
+                    {
+                        type: "modifier",
+                        name: "brand",
+                        default: "plain",
+                        contexts: { plain: [], ocean: [], forest: [{ promo: color("#228b22") }] },
+                    },
+                    {
+                        type: "modifier",
+                        name: "mode",
+                        default: "light",
+                        contexts: { light: [], dark: [{ color: { ink: { $value: "#eeeeee" } } }] },
+                    },
+                ],
+            },
+        });
+        const forest = { input: { brand: "forest" }, selector: ".forest" };
+        const [, first, inDark] = getCSSBlocks(brands, [
+            root,
+            forest,
+            {
+                input: { brand: "forest", mode: "dark" },
+                selector: ".forest",
+                atRules: ["@media (prefers-color-scheme: dark)"],
+            },
+            { input: { brand: "ocean" }, selector: ".ocean" },
+        ]);
+        expect(written(first)).toStrictEqual(["--promo: #228b22"]);
+        expect(written(inDark)).toStrictEqual([
+            "--color-ink: #eeeeee",
+            "--color-text: var(--color-ink)",
+            "--color-quote: var(--color-text)",
+        ]);
+    });
+
     it("writes again what a value names through write, not only through a reference", () => {
         const mixed = themed(
             { ...palette, shade: color("#000000") },
@@ -78,8 +118,7 @@ describe("getCSSBlocks", () => {
     });
 
     describe("which earlier blocks reach a later one", () => {
-        const inFull = createCSSWriter().getDeclarations(tokens.getPermutation(dark.input))
-            .declarations.length;
+        const inFull = createCSSWriter().getDeclarations(tokens.getPermutation(dark.input)).length;
         const reachedBy = (earlier: Partial<CSSBlockInput>, later: Partial<CSSBlockInput>) => {
             const [, block] = getCSSBlocks(tokens, [
                 { ...root, ...earlier },

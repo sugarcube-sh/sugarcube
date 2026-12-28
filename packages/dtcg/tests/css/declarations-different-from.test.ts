@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type CSSWriterOptions, createCSSWriter } from "../../src/css.js";
 import type { Input } from "../../src/index.js";
-import { color, read, themed } from "./css-tokens.js";
+import { color, px, read, themed } from "./css-tokens.js";
 
 const tokens = read({
     "tokens.resolver.json": {
@@ -121,5 +121,39 @@ describe("getDeclarationsDifferentFrom", () => {
             [wide.getPermutation()],
         );
         expect(found.map(({ name }) => name)).toStrictEqual(["--brand"]);
+    });
+
+    it("gives only the parts of a typography token that differ, and every part of one that refers to it", () => {
+        const heading = (size: number) => ({
+            $type: "typography",
+            $value: {
+                fontFamily: "Georgia",
+                fontSize: px(size),
+                fontWeight: 700,
+                letterSpacing: px(0),
+                lineHeight: 1.2,
+            },
+        });
+        const type = themed(
+            { heading: heading(32), title: { $type: "typography", $value: "{heading}" } },
+            { heading: heading(24) },
+        );
+        const names = (dependents: boolean) =>
+            createCSSWriter()
+                .getDeclarationsDifferentFrom(
+                    type.getPermutation({ mode: "dark" }),
+                    [type.getPermutation()],
+                    { dependents },
+                )
+                .map(({ name }) => name);
+        expect(names(false)).toStrictEqual(["--heading-font-size"]);
+        expect(names(true)).toStrictEqual([
+            "--heading-font-size",
+            "--title-font-family",
+            "--title-font-size",
+            "--title-font-weight",
+            "--title-letter-spacing",
+            "--title-line-height",
+        ]);
     });
 });

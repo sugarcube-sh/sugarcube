@@ -6,7 +6,7 @@ const tokens = themed(
     { gap: { $type: "number", $value: 8 }, inset: { $type: "number", $value: "{gap}" } },
     { gap: { $value: 4 } },
 );
-const { declarations } = createCSSWriter().getDeclarations(tokens.getPermutation());
+const declarations = createCSSWriter().getDeclarations(tokens.getPermutation());
 
 describe("toCSS", () => {
     it("writes a writer's declarations as a rule, nested in its at-rules", () => {

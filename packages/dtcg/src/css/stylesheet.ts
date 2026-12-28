@@ -30,7 +30,7 @@ export interface CSSRule {
  * // Light under :root, and what dark changes under .dark
  * const writer = createCSSWriter();
  * toCSS([
- *     { selector: ":root", declarations: writer.getDeclarations(light).declarations },
+ *     { selector: ":root", declarations: writer.getDeclarations(light) },
  *     { selector: ".dark", declarations: writer.getDeclarationsDifferentFrom(dark, [light]) },
  * ])
  * // =>

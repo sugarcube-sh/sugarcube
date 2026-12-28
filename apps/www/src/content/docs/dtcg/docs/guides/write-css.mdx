@@ -9,20 +9,22 @@ A common task with tokens is turning them into something your code can use (e.g.
 
 ## Write a stylesheet
 
-Give [`getCSSBlocks`](/dtcg/docs/reference/css/#getcssblocks) a selector for each permutation, then pass the result to [`toCSS`](/dtcg/docs/reference/css/#tocss):
+Make a [writer](/dtcg/docs/reference/css/#createcsswriter), then give [`toCSS`](/dtcg/docs/reference/css/#tocss) a selector and declarations for each rule:
 
 ```ts
 import { read } from "@sugarcube-sh/dtcg/node";
-import { getCSSBlocks, toCSS } from "@sugarcube-sh/dtcg/css";
+import { createCSSWriter, toCSS } from "@sugarcube-sh/dtcg/css";
 
 const tokens = await read("tokens.resolver.json");
+const light = tokens.getPermutation({ mode: "light" });
+const dark = tokens.getPermutation({ mode: "dark" });
 
-const css = toCSS(
-  getCSSBlocks(tokens, [
-    { input: {}, selector: ":root" },
-    { input: { mode: "dark" }, selector: '[data-mode="dark"]' },
-  ]),
-);
+const writer = createCSSWriter();
+
+const css = toCSS([
+  { selector: ":root", declarations: writer.getDeclarations(light) },
+  { selector: '[data-mode="dark"]', declarations: writer.getDeclarations(dark) },
+]);
 ```
 
 ```css
@@ -38,6 +40,10 @@ const css = toCSS(
 }
 
 [data-mode="dark"] {
+    --color-white: rgb(255 255 255);
+    --color-gray-800: rgb(51 51 51);
+    --color-blue-300: rgb(153 204 255);
+    --color-blue-500: rgb(51 102 204);
     --color-text: var(--color-white);
     --color-background: var(--color-gray-800);
     --color-accent: var(--color-blue-300);
@@ -45,42 +51,280 @@ const css = toCSS(
 }
 ```
 
-Add a media query, if you need:
+### Write only what dark changes
+
+Dark repeats every value above, even the ones that are the same in light. To leave those out, use `getDeclarationsDifferentFrom`:
 
 ```ts
-{ input: { mode: "dark" }, selector: ":root", atRules: ["@media (prefers-color-scheme: dark)"] }
+toCSS([
+  { selector: ":root", declarations: writer.getDeclarations(light) },
+  {
+    selector: '[data-mode="dark"]',
+    declarations: writer.getDeclarationsDifferentFrom(dark, [light]),
+  },
+]);
 ```
 
-If your defaults aren't on `:root` or `html`, dtcg can't be sure they're on the page, so each block writes everything. If your defaults are always on the page, set [`redeclare`](/dtcg/docs/reference/css/#cssblockinput). The block then writes only what it changes, and anything that refers to what it changed:
+```css
+:root {
+    /* The same as before */
+}
 
-```ts
-{ input: { mode: "dark" }, selector: ".dark", redeclare: "dependents" }
+[data-mode="dark"] {
+    --color-text: var(--color-white);
+    --color-background: var(--color-gray-800);
+    --color-accent: var(--color-blue-300);
+    --color-link: var(--color-accent);
+}
 ```
 
-## Change the names or values
+Dark now has only the values that differ from light, and anything that refers to them. `--color-link` is there because it refers to `--color-accent`, which dark changes.
 
-Pass a [writer](/dtcg/docs/reference/css/#createcsswriter) with your options. Here, every name gets a prefix:
+### Add a media query
+
+Put it in `atRules`:
 
 ```ts
-import { createCSSWriter } from "@sugarcube-sh/dtcg/css";
+{
+  selector: ":root",
+  atRules: ["@media (prefers-color-scheme: dark)"],
+  declarations: writer.getDeclarationsDifferentFrom(dark, [light]),
+}
+```
 
+### Put a light section on a dark page
+
+Say your page is dark, but one section should be light:
+
+```html
+<html data-mode="dark">
+  <section data-mode="light">…</section>
+</html>
+```
+
+With the CSS so far, the section stays dark. No rule matches `[data-mode="light"]`, so it gets its values from the page.
+
+Give light its own rule, with the values it needs when it's inside dark:
+
+```ts
+toCSS([
+  { selector: ":root", declarations: writer.getDeclarations(light) },
+  {
+    selector: '[data-mode="dark"]',
+    declarations: writer.getDeclarationsDifferentFrom(dark, [light]),
+  },
+  {
+    selector: '[data-mode="light"]',
+    declarations: writer.getDeclarationsDifferentFrom(light, [dark]),
+  },
+]);
+```
+
+This adds one rule to the end of the stylesheet:
+
+```css
+[data-mode="light"] {
+    --color-text: var(--color-gray-800);
+    --color-background: var(--color-white);
+    --color-accent: var(--color-blue-500);
+    --color-link: var(--color-accent);
+}
+```
+
+#### With more than two themes
+
+Say you add a high-contrast theme, which only changes `color.gray-800` to black. A light section can now be on a dark page or a high-contrast page, so list both:
+
+```ts
+const contrast = tokens.getPermutation({ mode: "contrast" });
+
+writer.getDeclarationsDifferentFrom(light, [dark, contrast]);
+```
+
+The light rule now sets `--color-gray-800` back too:
+
+```css
+[data-mode="light"] {
+    --color-gray-800: rgb(51 51 51);
+    --color-text: var(--color-gray-800);
+    --color-background: var(--color-white);
+    --color-accent: var(--color-blue-500);
+    --color-link: var(--color-accent);
+}
+```
+
+### Use one value from another theme
+
+Say you want a banner on your light page to use dark's accent color, and nothing else from dark. Use `compare` to choose which tokens to look at:
+
+```ts
+toCSS([
+  {
+    selector: ".banner",
+    declarations: writer.getDeclarationsDifferentFrom(dark, [light], {
+      compare: (token) => token.path === "color.accent",
+    }),
+  },
+]);
+```
+
+```css
+.banner {
+    --color-accent: var(--color-blue-300);
+    --color-link: var(--color-accent);
+}
+```
+
+`--color-link` is there too because it refers to `--color-accent`, so links in the banner change with it.
+
+### Leave out values that only refer to a change
+
+In the dark rule, `--color-link` is `var(--color-accent)`, the same as in `:root`. It's repeated because a browser works out `var()` on the element where it's set. Without it, a dark section on a light page would have light's link color.
+
+If you only ever set the theme on `<html>`, you don't need the repeat. `:root` is the same element, so the browser uses dark's accent there. Leave it out with `dependents: false`:
+
+```ts
+toCSS([
+  {
+    selector: '[data-mode="dark"]',
+    declarations: writer.getDeclarationsDifferentFrom(dark, [light], { dependents: false }),
+  },
+]);
+```
+
+```css
+[data-mode="dark"] {
+    --color-text: var(--color-white);
+    --color-background: var(--color-gray-800);
+    --color-accent: var(--color-blue-300);
+}
+```
+
+## Change what's written
+
+[`createCSSWriter`](/dtcg/docs/reference/css/#createcsswriter) takes options for how names and values are written. They apply to everything that writer writes.
+
+### Add a prefix
+
+```ts
 const writer = createCSSWriter({ naming: { prefix: "ds" } });
 
-toCSS(getCSSBlocks(tokens, [{ input: {}, selector: ":root" }], { writer }));
-// :root { --ds-color-white: rgb(255 255 255); … }
+toCSS([{ selector: ":root", declarations: writer.getDeclarations(light) }]);
 ```
 
-You can also leave tokens out, write references as plain values, or write values your own way. See [the writer's options](/dtcg/docs/reference/css/#csswriteroptions).
+```css
+:root {
+    --ds-color-white: rgb(255 255 255);
+    --ds-color-gray-800: rgb(51 51 51);
+    --ds-color-blue-300: rgb(153 204 255);
+    --ds-color-blue-500: rgb(51 102 204);
+    --ds-color-text: var(--ds-color-gray-800);
+    --ds-color-background: var(--ds-color-white);
+    --ds-color-accent: var(--ds-color-blue-500);
+    --ds-color-link: var(--ds-color-accent);
+}
+```
+
+### Leave tokens out
+
+Say you don't want people using your blue palette directly, only `color.accent` and `color.link`. Use `skip` to leave the palette out:
+
+```ts
+const writer = createCSSWriter({
+  skip: (token) => token.path.startsWith("color.blue"),
+});
+
+toCSS([{ selector: ":root", declarations: writer.getDeclarations(light) }]);
+```
+
+```css
+:root {
+    --color-white: rgb(255 255 255);
+    --color-gray-800: rgb(51 51 51);
+    --color-text: var(--color-gray-800);
+    --color-background: var(--color-white);
+    --color-accent: rgb(51 102 204);
+    --color-link: var(--color-accent);
+}
+```
+
+`--color-accent` used to be `var(--color-blue-500)`. That variable doesn't exist now, so it has the color itself.
+
+To see which tokens were left out, use `getUndeclared`:
+
+```ts
+writer.getUndeclared(light).map(({ token, reason }) => [token.path, reason]);
+// [["color.blue.300", "skipped"], ["color.blue.500", "skipped"]]
+```
+
+The reason is `"skipped"` for a token you skip, and `"no value"` for one with no value to write, such as one that refers to a token that doesn't exist.
+
+### Write values without `var()`
+
+Say you want to copy just `--color-link` into another project. It's `var(--color-accent)`, so it won't work there without `--color-accent` too. Set `references` to `"values"` to write every value in full:
+
+```ts
+const writer = createCSSWriter({ references: "values" });
+
+toCSS([{ selector: ":root", declarations: writer.getDeclarations(light) }]);
+```
+
+```css
+:root {
+    --color-white: rgb(255 255 255);
+    --color-gray-800: rgb(51 51 51);
+    --color-blue-300: rgb(153 204 255);
+    --color-blue-500: rgb(51 102 204);
+    --color-text: rgb(51 51 51);
+    --color-background: rgb(255 255 255);
+    --color-accent: rgb(51 102 204);
+    --color-link: rgb(51 102 204);
+}
+```
+
+### Write a value your own way
+
+`writeValue` runs for each token. Return `value` to leave it as it is, or use `write` to write something else. Here, `color.link` becomes a slightly darker version of itself:
+
+```ts
+const writer = createCSSWriter({
+  writeValue: (token, { value, write }) =>
+    token.path === "color.link" ? write`color-mix(in oklch, ${value} 80%, black)` : value,
+});
+
+toCSS([{ selector: ":root", declarations: writer.getDeclarations(light) }]);
+```
+
+```css
+:root {
+    --color-white: rgb(255 255 255);
+    --color-gray-800: rgb(51 51 51);
+    --color-blue-300: rgb(153 204 255);
+    --color-blue-500: rgb(51 102 204);
+    --color-text: var(--color-gray-800);
+    --color-background: var(--color-white);
+    --color-accent: var(--color-blue-500);
+    --color-link: color-mix(in oklch, var(--color-accent) 80%, black);
+}
+```
+
+See [all the writer's options](/dtcg/docs/reference/css/#csswriteroptions).
 
 ## Write one value
 
-[`toCSSValue`](/dtcg/docs/reference/css/#tocssvalue) writes one token's value, and [`toCustomPropertyName`](/dtcg/docs/reference/css/#tocustompropertyname) writes its name:
+Sometimes you want a single value and not a stylesheet, such as to show a color in a style guide. [`toCSSValue`](/dtcg/docs/reference/css/#tocssvalue) writes one token's value, with any references followed:
 
 ```ts
-import { toCSSValue, toCustomPropertyName } from "@sugarcube-sh/dtcg/css";
+import { toCSSValue } from "@sugarcube-sh/dtcg/css";
 
-const link = tokens.getPermutation({ mode: "dark" }).getToken("color.link");
+toCSSValue(light.getToken("color.link")); // "rgb(51 102 204)"
+toCSSValue(dark.getToken("color.link")); // "rgb(153 204 255)"
+```
 
-toCSSValue(link); // "rgb(153 204 255)"
+To get the name of its CSS variable, use [`toCustomPropertyName`](/dtcg/docs/reference/css/#tocustompropertyname):
+
+```ts
+import { toCustomPropertyName } from "@sugarcube-sh/dtcg/css";
+
 toCustomPropertyName("color.link"); // "--color-link"
 ```

@@ -6,7 +6,12 @@ import { type DesignTokens, type Token, readFromMemory } from "../../src/index.j
 import { color, one, px, themed, tokenAt } from "./css-tokens.js";
 
 function declare(tokens: DesignTokens, options?: CSSWriterOptions, input = {}) {
-    return createCSSWriter(options).getDeclarations(tokens.getPermutation(input));
+    const writer = createCSSWriter(options);
+    const permutation = tokens.getPermutation(input);
+    return {
+        declarations: writer.getDeclarations(permutation),
+        undeclared: writer.getUndeclared(permutation),
+    };
 }
 
 function lines(tokens: DesignTokens, options?: CSSWriterOptions, input = {}): string[] {
@@ -127,6 +132,9 @@ describe("createCSSWriter", () => {
             expect(writer.getDeclarations(modes.getPermutation())).toBe(
                 writer.getDeclarations(modes.getPermutation()),
             );
+            expect(writer.getUndeclared(modes.getPermutation())).toBe(
+                writer.getUndeclared(modes.getPermutation()),
+            );
         });
 
         it("declares a token once, so a reread's unchanged tokens keep their declarations", () => {
@@ -146,7 +154,7 @@ describe("createCSSWriter", () => {
             const after = before.reread({ "base.json": base("#1c1c22") });
             const writer = createCSSWriter();
             const declared = (tokens: DesignTokens) => {
-                const { declarations } = writer.getDeclarations(tokens.getPermutation());
+                const declarations = writer.getDeclarations(tokens.getPermutation());
                 return new Map(declarations.map((each) => [each.token.path, each]));
             };
             const [was, now] = [declared(before), declared(after)];
@@ -334,7 +342,7 @@ describe("createCSSWriter", () => {
                     $value: { color: "{hidden}", width: px(1), style: "solid" },
                 },
             });
-            const { declarations } = createCSSWriter({
+            const declarations = createCSSWriter({
                 skip: (token) => token.path === "hidden",
                 writeFallback: (token, { rewrite }) => {
                     const hex = rewrite({ colors: "hex" });

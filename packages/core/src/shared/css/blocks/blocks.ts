@@ -29,13 +29,10 @@ export function getCSSBlocks(
         getOrCompute(
             pathsByPermutation,
             permutation,
-            () =>
-                new Set(
-                    writer.getDeclarations(permutation).declarations.map(({ token }) => token.path),
-                ),
+            () => new Set(writer.getDeclarations(permutation).map(({ token }) => token.path)),
         );
     const getLines = ({ given, permutation, paths }: BlockEntry) => {
-        const { declarations } = writer.getDeclarations(permutation);
+        const declarations = writer.getDeclarations(permutation);
         if (given.group === undefined) return declarations;
         return declarations.filter(({ token }) => paths.has(token.path));
     };
@@ -57,25 +54,31 @@ export function getCSSBlocks(
         return { permutation, paths: getPaths(permutation) };
     };
     const getPages = createPageLookup(entries, getDefaults);
-    const getNeighbors = createNeighborLookup(tokens, entries, getDefaults);
+    const getNeighbors = createNeighborLookup(tokens, entries, getDefaults, getPaths);
 
     return entries.map((entry) => {
         const { given, permutation } = entry;
-        const dependents = given.redeclare !== false && given.redeclare !== "none";
         const lines = getLines(entry);
         const pages = getPages(entry);
+        const neighbors = getNeighbors(entry);
         const missing = lines.filter(
             ({ token }) => !pages.some(({ paths }) => paths.has(token.path)),
         );
-        const changed = pages.flatMap((page) =>
-            writer
-                .getDeclarationsDifferentFrom(permutation, [page.permutation], { dependents })
-                .filter(({ token }) => page.paths.has(token.path)),
-        );
-        const undone = getNeighbors(entry).flatMap(({ permutations, compare }) =>
-            writer.getDeclarationsDifferentFrom(permutation, permutations, { dependents, compare }),
-        );
-        const written = new Set([...missing, ...changed, ...undone]);
+        const dependents = given.redeclare !== false && given.redeclare !== "none";
+        const written = new Set([
+            ...missing,
+            ...pages.flatMap((page) =>
+                writer
+                    .getDeclarationsDifferentFrom(permutation, [page.permutation], { dependents })
+                    .filter(({ token }) => page.paths.has(token.path)),
+            ),
+            ...neighbors.flatMap(({ permutations, compare }) =>
+                writer.getDeclarationsDifferentFrom(permutation, permutations, {
+                    dependents,
+                    compare,
+                }),
+            ),
+        ]);
         const declarations = lines.filter((line) => written.has(line));
         const standsAlone = missing.length === lines.length;
         return Object.assign({ declarations, standsAlone }, given);

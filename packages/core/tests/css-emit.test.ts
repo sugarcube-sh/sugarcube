@@ -261,7 +261,8 @@ describe("emitCSS", () => {
             createReadOptions(config),
         );
         const [first, second] = declare(tokens, config).entries;
-        expect(first?.declared).toBe(second?.declared);
+        expect(first?.declarations).toHaveLength(1);
+        expect(first?.declarations).toBe(second?.declarations);
     });
 
     describe("with a modifier that has no default and no permutations in the config", () => {
@@ -1090,6 +1091,38 @@ describe("emitCSS", () => {
                     "}",
                     "",
                 ].join("\n"),
+            );
+        });
+
+        it("writing again what refers to a color, when dark changes only the color its hex stands for", () => {
+            const brand = (lightness: number) =>
+                color({ colorSpace: "oklch", components: [lightness, 0.1, 30], hex: "#aa3344" });
+            const css = cssFor(
+                {
+                    "tokens.resolver.json": {
+                        version: "2025.10",
+                        resolutionOrder: [
+                            {
+                                type: "set",
+                                name: "base",
+                                sources: [{ brand: brand(0.5), button: color("{brand}") }],
+                            },
+                            {
+                                type: "modifier",
+                                name: "mode",
+                                default: "light",
+                                contexts: { light: [], dark: [{ brand: brand(0.7) }] },
+                            },
+                        ],
+                    },
+                },
+                polyfill,
+            );
+            expect(css).toContain(
+                `[data-mode="dark"] {
+    --brand: #aa3344;
+    --button: var(--brand);
+}`,
             );
         });
 

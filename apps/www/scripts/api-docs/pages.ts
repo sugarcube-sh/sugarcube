@@ -53,11 +53,11 @@ export const PAGES: readonly PageConfig[] = [
         slug: "css",
         title: "@sugarcube-sh/dtcg/css",
         overview:
-            "{@link getCSSBlocks} and {@link toCSS} write a stylesheet, with a block for each permutation. {@link toCSSValue} writes a single value. To change how names or values are written, use {@link createCSSWriter}.",
+            "{@link createCSSWriter} writes each permutation's custom properties, and {@link toCSS} puts them in a stylesheet. {@link toCSSValue} writes a single value.",
         description: "Write tokens as CSS.",
-        intro: "{@link getCSSBlocks} computes what each block writes. {@link toCSS} writes the blocks as a stylesheet. For one-off value writes, use {@link toCSSValue}. To change the format of how values are written, make your own writer with {@link createCSSWriter}.",
+        intro: "Make a writer with {@link createCSSWriter} to get each permutation's custom properties, or only the ones that differ from another permutation. {@link toCSS} writes them as a stylesheet, under the selectors you choose. For one-off value writes, use {@link toCSSValue}.",
         entry: "@sugarcube-sh/dtcg/css",
-        first: ["getCSSBlocks", "toCSS", "createCSSWriter", "toCSSValue"],
+        first: ["createCSSWriter", "toCSS", "toCSSValue"],
     },
     {
         slug: "editor",

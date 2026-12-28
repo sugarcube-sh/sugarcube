@@ -23,6 +23,9 @@ const variablesDecisions = {
         because:
             "whole-number keys stay where the file writes them; old sugarcube sorted them first",
     },
+    rootOrder: {
+        because: "every block writes its lines in the order :root does",
+    },
     fluid: {
         because:
             "fluid sizes are worked out as Utopia does, to four decimals, with a size that shrinks as the screen widens kept in order",
@@ -86,7 +89,14 @@ export const decidedVariables: Record<string, (keyof typeof variablesDecisions)[
     "registry/starter-kits/static/variables.css": ["redeclare"],
     "core/resolver/complex/variables.css": ["redeclare", "restatesDefault"],
     "core/resolver/propagate-chain/variables.css": ["redeclare"],
-    "every-value-form/native/variables.css": ["exact", "fluid", "dashed", "partial", "gradient"],
+    "every-value-form/native/variables.css": [
+        "rootOrder",
+        "exact",
+        "fluid",
+        "dashed",
+        "partial",
+        "gradient",
+    ],
     "every-value-form/polyfill/variables.css": ["alpha"],
     "every-value-form/polyfill/dark.css": ["alpha"],
     "registry/recipes/size-demo/variables.css": ["fluid"],
@@ -159,7 +169,13 @@ function unexplainedVariables(
         ];
         const order = (names: string[]) =>
             (listed.includes("order") ? [...names].sort() : names).join();
-        if (order(kept) !== order(wereKept)) problems.push(`${block.selector}: the order differs`);
+        const inRootOrder = [...root.keys()].filter((each) => kept.includes(each));
+        const followsRoot =
+            listed.includes("rootOrder") &&
+            kept.filter((each) => root.has(each)).join() === inRootOrder.join();
+        if (order(kept) !== order(wereKept) && followsRoot) used.add("rootOrder");
+        else if (order(kept) !== order(wereKept))
+            problems.push(`${block.selector}: the order differs`);
         for (const name of kept) {
             const [after, previous] = [block.values.get(name), was?.values.get(name)];
             if (after === undefined || previous === undefined || after === previous) continue;

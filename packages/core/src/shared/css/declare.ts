@@ -5,7 +5,7 @@ import {
     PermutationError,
     type Token,
 } from "@sugarcube-sh/dtcg";
-import { type CSSDeclarations, type CSSWriter, createCSSWriter } from "@sugarcube-sh/dtcg/css";
+import { type CSSDeclaration, type CSSWriter, createCSSWriter } from "@sugarcube-sh/dtcg/css";
 import type { PermutationConfig, InternalConfig } from "../../types/config.js";
 import { type ListedPermutation, listPermutations } from "../combinations.js";
 import type { AnyDiagnostic } from "../../types/diagnostics.js";
@@ -24,7 +24,7 @@ import { createCSSWriterOptions } from "./writer-options.js";
 export interface DeclaredPermutation extends ListedPermutation {
     permutation: Permutation;
     path: string;
-    declared: CSSDeclarations;
+    declarations: readonly CSSDeclaration[];
     pathsInGroup?: ReadonlySet<string>;
 }
 
@@ -146,7 +146,7 @@ function getDeclaredPermutations(
                 input,
                 path: config.variables.path,
                 redeclare: getRedeclare(config),
-                declared: writer.getDeclarations(permutation),
+                declarations: writer.getDeclarations(permutation),
             };
         });
     }
@@ -159,7 +159,7 @@ function getDeclaredPermutations(
                 permutation,
                 path: listed.path ?? config.variables.path,
                 redeclare: getRedeclare(config, listed),
-                declared: writer.getDeclarations(permutation),
+                declarations: writer.getDeclarations(permutation),
                 ...(listed.group !== undefined && {
                     pathsInGroup: getPathsInGroup(permutation, listed.group),
                 }),
@@ -237,13 +237,11 @@ function isAboutAddedInput(
 }
 
 function findMissingHex(
-    declared: CSSDeclarations[],
+    declared: (readonly CSSDeclaration[])[],
     skip: (token: Token) => boolean,
 ): TokenProblem[] {
     const found = new Map<string, TokenProblem>();
-    const declaredTokens = new Set(
-        declared.flatMap(({ declarations }) => declarations.map(({ token }) => token)),
-    );
+    const declaredTokens = new Set(declared.flatMap((lines) => lines.map(({ token }) => token)));
     const missing = [...declaredTokens].flatMap((token) => findFallbacks(token, skip).missing);
     for (const { token, colorSpace } of missing) {
         const key = `${token.path}\u0000${colorSpace}`;
@@ -253,9 +251,9 @@ function findMissingHex(
     return [...found.values()];
 }
 
-function findSameVariableNames(declared: CSSDeclarations[]): TokenProblem[] {
+function findSameVariableNames(declared: (readonly CSSDeclaration[])[]): TokenProblem[] {
     const found = new Map<string, TokenProblem>();
-    for (const { declarations: lines } of declared) {
+    for (const lines of declared) {
         const first = new Map<string, string>();
         for (const { name, token } of lines) {
             const earlier = first.get(name);
