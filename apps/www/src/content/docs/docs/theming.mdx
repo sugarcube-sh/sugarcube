@@ -661,7 +661,7 @@ You write `dark.json` once, and it works for every brand:
 <html data-brand="ocean" data-theme="dark">  <!-- #74c0fc -->
 ```
 
-The primary color now depends on both the brand and the theme. That's fine when both are on the same element, as they are here. If you need to put a brand inside a theme, such as an Ocean card on a dark page, see [Nesting brands and themes](#nesting-brands-and-themes).
+The primary color now depends on both the brand and the theme. That's fine when both are on the same element, as they are here. If you need to put one inside the other, such as an Ocean card on a dark page, see [Nesting brands and themes](#nesting-brands-and-themes).
 
 #### One brand's own dark mode
 
@@ -726,9 +726,25 @@ Say a dark page has a card for the Ocean brand:
 
 **If a color does depend on both, the card is wrong.** With the tokens from [Brand colors in dark mode](#brand-colors-in-dark-mode), it gets `#1971c2`, Ocean's shade for light mode. Ocean's block can't tell that it's inside a dark page.
 
-There are three ways to fix it:
+The same can happen with a theme inside a brand. Say headings are red by default, but Ocean's use the text color, which is white in dark mode:
 
-**Add blocks for a brand inside a theme.** This is best if the whole page has one theme, because your HTML stays the same. Add the last two lines to your config:
+```css
+:root { --color-text: #1a1a1a; --color-heading: #e03131; }
+[data-brand="ocean"] { --color-heading: var(--color-text); }
+[data-theme="dark"] { --color-text: #ffffff; }
+```
+
+```html
+<html data-brand="ocean">
+  <section data-theme="dark">…</section>  <!-- headings are #1a1a1a, not #ffffff -->
+</html>
+```
+
+The dark block doesn't set the heading color, because the default brand's headings are red in every theme. So the section inherits the color Ocean's headings have on `<html>`, where the text is still dark.
+
+There are three ways to fix both:
+
+**Add a block for each way you nest them.** This is best if the page has one brand and one theme, because your HTML stays the same. Add the last three lines to your config:
 
 ```ts title="sugarcube.config.ts"
 variables: {
@@ -737,6 +753,7 @@ variables: {
     { input: { brand: "*" }, selector: '[data-brand="{brand}"]' },
     { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
     { input: { brand: "*", theme: "*" }, selector: '[data-theme="{theme}"] [data-brand="{brand}"]' },
+    { input: { brand: "*", theme: "*" }, selector: '[data-brand="{brand}"] [data-theme="{theme}"]' },
     { input: { brand: "*", theme: "*" }, selector: '[data-brand="{brand}"][data-theme="{theme}"]' },
   ]
 }
@@ -752,13 +769,22 @@ The first of them is for a brand inside a theme. The output has a block for Ocea
 }
 ```
 
-The second is for a brand and a theme on the same element. Keep it last, so an element's own theme wins over the one it's inside.
+The second is for a theme inside a brand. The output has a block for dark inside Ocean, so the headings get `#ffffff`:
+
+```css
+[data-brand="ocean"] [data-theme="dark"] {
+  --color-text: #ffffff;
+  --color-heading: var(--color-text);
+}
+```
+
+The third is for a brand and a theme on the same element. Keep it last, so an element's own brand and theme win over the ones it's inside.
 
 <SiteAside type="caution">
-  Don't use this if you put themes inside other themes. An Ocean card in a light section of a dark page is inside both, and CSS uses the later block, not the nearest. Use [one attribute for both](#one-attribute-for-both) instead.
+  Don't use this if you put themes inside other themes, or brands inside other brands. An Ocean card in a light section of a dark page is inside both, and CSS uses the later block, not the nearest. Use [one attribute for both](#one-attribute-for-both) instead.
 </SiteAside>
 
-**Repeat the theme on the card.** This is the quickest fix if you only have a few:
+**Name both on the nested element.** This is the quickest fix if you only have a few. It needs the last line of the config above, for a brand and a theme on the same element:
 
 ```html
 <html data-theme="dark">
@@ -766,17 +792,9 @@ The second is for a brand and a theme on the same element. Keep it last, so an e
 </html>
 ```
 
-When the page changes theme, change it on the card too. If you forget the theme on a card, it goes back to the wrong shade.
+When the page changes theme, change it on the card too. If you forget the theme on a card, it goes back to the wrong shade. For a theme inside a brand, repeat the brand on the section instead.
 
-**Use [one attribute for both](#one-attribute-for-both).** This is right however you nest them. Every card names its brand and theme together, so you can't leave one out.
-
-You only need one of these for a brand inside a theme. A theme inside a brand, such as a dark section on an Ocean page, already gets the right shade:
-
-```html
-<html data-brand="ocean">
-  <section data-theme="dark">…</section>  <!-- #74c0fc -->
-</html>
-```
+**Use [one attribute for both](#one-attribute-for-both).** This is right however you nest them. Every nested element names its brand and theme together, so you can't leave one out.
 
 ### One attribute for both
 

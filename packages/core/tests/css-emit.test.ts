@@ -1176,6 +1176,7 @@ describe("emitCSS", () => {
                     "",
                     '[data-theme="dark"] {',
                     "    --both: #ee8899;",
+                    "    --native: #aa3344;",
                     "    --fallback: #bb4455;",
                     "}",
                     "",

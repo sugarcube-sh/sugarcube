@@ -19,7 +19,7 @@ export {
     type CSSWriter,
     type CSSWriterOptions,
     type CSSResult,
+    type DifferenceOptions,
     createCSSWriter,
 } from "./css/writer.js";
-export { type CSSBlock, type CSSBlockInput, getCSSBlocks } from "./css/blocks.js";
-export { toCSS } from "./css/stylesheet.js";
+export { type CSSRule, toCSS } from "./css/stylesheet.js";

@@ -4,6 +4,7 @@ import type { Reference } from "../model/reference.js";
 import type { Token } from "../model/token.js";
 import { type CSSValueOptions, type Replacement, type TypographyCSS, toCSSValue } from "./value.js";
 import { type CSSNaming, toCustomPropertyName } from "./custom-property.js";
+import { findDifferent } from "./different-from.js";
 import { getOrCompute } from "./get-or-compute.js";
 
 /** A value written as CSS, with the tokens it uses. */
@@ -132,6 +133,27 @@ export interface CSSDeclarations {
     readonly undeclared: readonly CSSUndeclared[];
 }
 
+/** What {@link CSSWriter.getDeclarationsDifferentFrom} compares and gives. */
+export interface DifferenceOptions {
+    /**
+     * Which tokens to compare.
+     *
+     * A token it returns `false` for doesn't count as different. It's still given if it refers to a
+     * token that does.
+     *
+     * @example
+     * // Compare only the colors
+     * compare: (token) => token.type === "color"
+     */
+    readonly compare?: (token: Token) => boolean;
+    /**
+     * Whether to give the custom properties that refer to a different one.
+     *
+     * @default true
+     */
+    readonly dependents?: boolean;
+}
+
 /**
  * Writes tokens as CSS custom properties.
  *
@@ -145,6 +167,27 @@ export interface CSSWriter {
      * @param permutation - A permutation, such as `tokens.getPermutation({ mode: "dark" })`.
      */
     getDeclarations(permutation: Permutation): CSSDeclarations;
+    /**
+     * Gives the custom properties a permutation needs on a page that has others.
+     *
+     * Those are the ones whose value differs from any of the others, and the ones that refer to
+     * them with `var()`.
+     *
+     * @param permutation - A permutation, such as `tokens.getPermutation({ mode: "dark" })`.
+     * @param others - The permutations to compare with, such as `[light]`. If a dark section can sit
+     * inside a high-contrast page too, give both: `[light, contrast]`.
+     * @param options - Which tokens to compare, and whether to include what refers to them.
+     *
+     * @example
+     * // Dark changes color.primary, and button.background refers to it
+     * writer.getDeclarationsDifferentFrom(dark, [light]).map(({ name }) => name)
+     * // => ["--color-primary", "--button-background"]
+     */
+    getDeclarationsDifferentFrom(
+        permutation: Permutation,
+        others: readonly Permutation[],
+        options?: DifferenceOptions,
+    ): readonly CSSDeclaration[];
     /**
      * Gives one token's value as this writer writes it.
      *
@@ -186,7 +229,7 @@ interface DeclarationFields {
 /**
  * Makes a CSS writer with your own settings.
  *
- * Pass it to {@link getCSSBlocks}.
+ * Pass what it returns to {@link toCSS}.
  *
  * @param options - How to name, write and leave out tokens, such as `{ naming: { prefix: "ds" } }`.
  *
@@ -201,10 +244,18 @@ export function createCSSWriter(options: CSSWriterOptions = {}): CSSWriter {
         getOrCompute(writersByColors, colors, () => new ColorModeWriter(colors, options));
     const declarationsByPermutation = new WeakMap<Permutation, CSSDeclarations>();
 
+    const getDeclarations = (permutation: Permutation) =>
+        getOrCompute(declarationsByPermutation, permutation, () =>
+            declarePermutation(permutation, options, getWriter),
+        );
+
     return {
-        getDeclarations: (permutation) =>
-            getOrCompute(declarationsByPermutation, permutation, () =>
-                declarePermutation(permutation, options, getWriter),
+        getDeclarations,
+        getDeclarationsDifferentFrom: (permutation, others, differenceOptions) =>
+            findDifferent(
+                getDeclarations(permutation).declarations,
+                others.map((each) => getDeclarations(each).declarations),
+                differenceOptions,
             ),
         getValue: (token) => (token ? getWriter("components").writeToken(token) : undefined),
     };

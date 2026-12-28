@@ -14,7 +14,7 @@ import {
     type Reference,
     type PermutationGroup,
 } from "./reference.js";
-import type { Resolver } from "./resolver.js";
+import type { Resolver, ResolverContext } from "./resolver.js";
 import type { Source } from "./source.js";
 import type { Token } from "./token.js";
 import { findChanges } from "../lookup/changes-since.js";
@@ -101,6 +101,21 @@ export interface DesignTokens {
      * // => ["color.json", "dark.json"]
      */
     getDefinitions(path: string): readonly DefinitionInPermutations[];
+    /**
+     * Finds the contexts that write a token.
+     *
+     * They're in the order the resolver lists them. A token only sets write has none, and nor does
+     * one that only refers to a token a context writes. Only contexts in a permutation the read
+     * built are listed.
+     *
+     * @param path - The token, such as `"color.primary"`.
+     *
+     * @example
+     * // dark.json writes color.primary
+     * tokens.getContextsWriting("color.primary").map((context) => context.name)
+     * // => ["dark"]
+     */
+    getContextsWriting(path: string): readonly ResolverContext[];
     /**
      * Gets the permutation for an input.
      *
@@ -322,6 +337,7 @@ class DesignTokensObject {
     readonly #state: ReadState;
     #tokenPaths: readonly string[] | undefined;
     #groupPaths: readonly string[] | undefined;
+    #contextsByPath: ReadonlyMap<string, readonly ResolverContext[]> | undefined;
 
     constructor(fields: DesignTokensFields, state: ReadState) {
         Object.assign(this, fields);
@@ -364,6 +380,11 @@ class DesignTokensObject {
                 ),
             ),
         );
+    }
+
+    getContextsWriting(path: string): readonly ResolverContext[] {
+        this.#contextsByPath ??= findContextsByPath(this.#self);
+        return this.#contextsByPath.get(path) ?? [];
     }
 
     getDefinitions(path: string): DefinitionInPermutations[] {
@@ -540,4 +561,35 @@ function allPaths(tokens: DesignTokens, kind: "tokens" | "groups"): string[] {
         for (const { path } of permutation[kind]) found.add(path);
     }
     return [...found];
+}
+
+function findContextsByPath({
+    permutations,
+    resolver,
+}: DesignTokens): ReadonlyMap<string, readonly ResolverContext[]> {
+    const pathsByContext = new Map<string, Set<string>>();
+    const toKey = ({ modifier, name }: ResolverContext) => JSON.stringify([modifier.name, name]);
+    for (const { tokens, contexts } of permutations) {
+        const active = new Set(contexts.map(toKey));
+        for (const { path, definitions } of tokens) {
+            for (const { source } of definitions) {
+                for (const context of source.contexts ?? []) {
+                    const key = toKey(context);
+                    if (!active.has(key)) continue;
+                    const paths = pathsByContext.get(key);
+                    if (paths) paths.add(path);
+                    else pathsByContext.set(key, new Set([path]));
+                }
+            }
+        }
+    }
+    const contextsByPath = new Map<string, ResolverContext[]>();
+    for (const context of resolver?.modifiers.flatMap(({ contexts }) => contexts) ?? []) {
+        for (const path of pathsByContext.get(toKey(context)) ?? []) {
+            const contexts = contextsByPath.get(path);
+            if (contexts) contexts.push(context);
+            else contextsByPath.set(path, [context]);
+        }
+    }
+    return contextsByPath;
 }

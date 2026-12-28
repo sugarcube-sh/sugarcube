@@ -1,7 +1,8 @@
 import type { InternalConfig } from "../../types/config.js";
 import type { AnyDiagnostic } from "../../types/diagnostics.js";
 import type { CSSFileOutput } from "../../types/generate.js";
-import { type CSSBlock, getCSSBlocks, toCSS } from "@sugarcube-sh/dtcg/css";
+import { toCSS } from "@sugarcube-sh/dtcg/css";
+import { type CSSBlock, getCSSBlocks } from "./blocks/blocks.js";
 import type { Declarations, DeclaredPermutation } from "./declare.js";
 import { findOldRedeclareNames } from "./redeclare.js";
 import { findUnsetRedeclare } from "./redeclare-problems.js";

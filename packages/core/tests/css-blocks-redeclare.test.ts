@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { PermutationError } from "../../src/index.js";
-import { type CSSBlock, type CSSBlockInput, getCSSBlocks } from "../../src/css.js";
+import { PermutationError } from "@sugarcube-sh/dtcg";
+import {
+    type CSSBlock,
+    type CSSBlockInput,
+    getCSSBlocks,
+} from "../src/shared/css/blocks/blocks.js";
 import { read } from "./css-tokens.js";
 
 const files = {
@@ -49,7 +53,7 @@ const ocean = { input: { brand: "ocean" }, selector: ".ocean" };
 const everything = ["--color-background", "--color-accent", "--color-button", "--font-body"];
 
 function names(block: CSSBlock | undefined): string[] {
-    return block?.ruleDeclarations.map(({ name }) => name) ?? [];
+    return block?.declarations.map(({ name }) => name) ?? [];
 }
 
 function lastOf(blocks: CSSBlockInput[]): string[] {
@@ -159,40 +163,25 @@ describe("redeclare", () => {
     });
 });
 
-describe("reliesOn", () => {
+describe("standsAlone", () => {
     const root = { ...base, selector: ":root" };
-    const reliesOn = (blocks: CSSBlockInput[]) =>
-        getCSSBlocks(tokens, blocks).map((block) => block.reliesOn);
+    const standAlone = (blocks: CSSBlockInput[]) =>
+        getCSSBlocks(tokens, blocks).map((block) => block.standsAlone);
 
-    it("lists the earlier blocks sure to be on the page, as they were given", () => {
-        const [first, second] = reliesOn([root, ocean]);
-        expect(first).toStrictEqual([]);
-        expect(second).toHaveLength(1);
-        expect(second?.[0]).toBe(root);
+    it("is true for a block that writes everything, as no other is sure to be on the page", () => {
+        expect(standAlone([base, ocean])).toStrictEqual([true, true]);
+        expect(standAlone([root, { ...ocean, redeclare: "all" }])).toStrictEqual([true, true]);
     });
 
-    it("is empty when a block has to write everything", () => {
-        expect(reliesOn([base, ocean])).toStrictEqual([[], []]);
-        expect(reliesOn([root, { ...ocean, redeclare: "all" }])).toStrictEqual([[], []]);
+    it("is false for a block that leaves out what an earlier one has", () => {
+        expect(standAlone([root, ocean])).toStrictEqual([true, false]);
+        expect(standAlone([base, { ...ocean, redeclare: "none" }])).toStrictEqual([true, false]);
     });
 
-    it('lists the block of the defaults, wherever it is, with "dependents"', () => {
-        const onTop = { ...ocean, redeclare: "dependents" } as const;
-        expect(reliesOn([base, onTop])).toStrictEqual([[], [base]]);
-        expect(reliesOn([onTop, base])).toStrictEqual([[base], []]);
-    });
-
-    it("is empty for the first block of the defaults, even when a later one repeats some of them", () => {
-        const light = { input: { mode: "light" }, selector: ":root", redeclare: "none" } as const;
-        const colors = { ...light, group: "color" };
-        const both = { ...light, group: ["color", "font"] };
-        expect(reliesOn([colors, both])).toStrictEqual([[], [colors]]);
-    });
-
-    it("leaves out an earlier block that has none of its groups", () => {
+    it("is true when the earlier block has none of its groups", () => {
         const colors = { ...ocean, group: "color" };
         const fonts = { ...ocean, group: "font" };
-        expect(reliesOn([base, colors, fonts, fonts])).toStrictEqual([[], [], [], [fonts]]);
+        expect(standAlone([base, colors, fonts, fonts])).toStrictEqual([true, true, true, false]);
     });
 });
 

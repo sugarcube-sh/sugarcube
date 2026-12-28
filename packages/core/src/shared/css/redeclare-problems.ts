@@ -1,6 +1,6 @@
-import type { CSSBlock } from "@sugarcube-sh/dtcg/css";
 import type { AnyDiagnostic } from "../../types/diagnostics.js";
 import { createDiagnostic } from "../diagnostics.js";
+import type { CSSBlock } from "./blocks/blocks.js";
 import { type DeclaredPermutation, formatSelector } from "./declare.js";
 
 export function findUnsetRedeclare(
@@ -19,15 +19,15 @@ export function findUnsetRedeclare(
                 typeof entry.redeclare !== "string" &&
                 !namesEveryModifier(entry) &&
                 !takesPlaceOf(entry, defaults) &&
-                blocks[index]?.reliesOn.length === 0
+                blocks[index]?.standsAlone
             );
         }),
     );
     if (unsure.size === 0) return [];
 
     const valuesByName = new Map<string, Set<string>>();
-    for (const { ruleDeclarations } of blocks) {
-        for (const { name, value } of ruleDeclarations) {
+    for (const { declarations } of blocks) {
+        for (const { name, value } of declarations) {
             const values = valuesByName.get(name);
             if (values) values.add(value);
             else valuesByName.set(name, new Set([value]));
@@ -36,8 +36,8 @@ export function findUnsetRedeclare(
     const onTop = writeOnTop(unsure);
     const undoing = entries.filter((entry, index) => {
         if (!unsure.has(entry)) return false;
-        const kept = new Set(onTop[index]?.ruleDeclarations.map(({ name }) => name));
-        return blocks[index]?.ruleDeclarations.some(
+        const kept = new Set(onTop[index]?.declarations.map(({ name }) => name));
+        return blocks[index]?.declarations.some(
             ({ name }) => !kept.has(name) && (valuesByName.get(name)?.size ?? 0) > 1,
         );
     });
