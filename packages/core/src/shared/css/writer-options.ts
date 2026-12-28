@@ -27,16 +27,14 @@ export function createCSSWriterOptions(
     config: InternalConfig,
 ): SugarcubeWriterOptions {
     const { prefix, case: casing, delimiter, variableName, transforms } = config.variables;
+    const { parseOptions } = tokens;
     const skip = createIsPrivate();
     return {
         naming: { prefix, case: casing, delimiter, getName: variableName },
         skip,
         writeValue: (token, { value }) => {
             if (token.type === "dimension") {
-                const fluid = readFluid(
-                    token.extensions?.[SUGARCUBE_NAMESPACE],
-                    tokens.parseOptions,
-                );
+                const fluid = readFluid(token.extensions?.[SUGARCUBE_NAMESPACE], parseOptions);
                 if (!fluid.ok) return undefined;
                 if (fluid.value) return toClamp(fluid.value, transforms.fluid);
             }
@@ -53,7 +51,7 @@ export function createCSSWriterOptions(
 }
 
 function createIsPrivate(): (token: Token) => boolean {
-    const privateBySource = new Map<Source, boolean>();
+    const privateBySource = new WeakMap<Source, boolean>();
     return ({ winningDefinition: { source } }) => {
         let found = privateBySource.get(source);
         if (found === undefined) {
