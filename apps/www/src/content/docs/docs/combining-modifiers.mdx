@@ -1,0 +1,256 @@
+---
+title: Combining modifiers
+description: Use more than one modifier on the same page, such as a brand and a theme.
+---
+
+import SiteAside from "@/src/components/site-alert/SiteAside.astro";
+
+A modifier is one choice, such as light or dark. You might have others, such as a brand, a density or a contrast setting. This page is about using more than one of them together.
+
+The examples use a brand and a theme, but any modifiers work the same way. Here they are in the resolver:
+
+```json title="tokens.resolver.json"
+{
+  "version": "2025.10",
+  "resolutionOrder": [
+    {
+      "type": "set",
+      "name": "base",
+      "sources": [{ "$ref": "./base.json" }]
+    },
+    {
+      "type": "modifier",
+      "name": "brand",
+      "default": "default",
+      "contexts": {
+        "default": [],
+        "ocean": [{ "$ref": "./ocean.json" }]
+      }
+    },
+    {
+      "type": "modifier",
+      "name": "theme",
+      "default": "light",
+      "contexts": {
+        "light": [],
+        "dark": [{ "$ref": "./dark.json" }]
+      }
+    }
+  ]
+}
+```
+
+## Start here
+
+Each modifier gets its own attribute, and you don't need a config:
+
+```html
+<html data-brand="ocean" data-theme="dark">
+```
+
+Say Ocean changes the primary color, and dark changes the surface:
+
+```css
+:root { --color-primary: #e03131; --color-surface: #ffffff; }
+[data-brand="ocean"] { --color-primary: #1971c2; }
+[data-theme="dark"] { --color-surface: #1a1a1a; }
+```
+
+**If no token depends on both modifiers, you're done.** You can use them together, or put one inside the other. The DTCG spec calls modifiers like these **orthogonal**, and [recommends](https://www.designtokens.org/TR/2025.10/resolver/#orthogonality) them.
+
+The rest of this page is for when one does.
+
+## When a token depends on two modifiers
+
+Ocean's blue might look good in light mode, but be too dark to read in dark mode. So its primary color depends on the brand and the theme.
+
+To do that, give each brand a palette, and let the theme choose the shade:
+
+```json title="base.json"
+{
+  "palette": {
+    "$type": "color",
+    "brand": {
+      "300": { "$value": "#ffa8a8" },
+      "600": { "$value": "#e03131" }
+    }
+  },
+  "color": {
+    "$type": "color",
+    "primary": { "$value": "{palette.brand.600}" }
+  }
+}
+```
+
+```json title="ocean.json"
+{
+  "palette": {
+    "$type": "color",
+    "brand": {
+      "300": { "$value": "#74c0fc" },
+      "600": { "$value": "#1971c2" }
+    }
+  }
+}
+```
+
+```json title="dark.json"
+{
+  "color": {
+    "$type": "color",
+    "primary": { "$value": "{palette.brand.300}" }
+  }
+}
+```
+
+You write `dark.json` once, and it works for every brand.
+
+It can also happen through a reference. Say headings use the text color, but Ocean gives them its own. Dark changes the text color, so sugarcube writes the heading again in dark's block:
+
+```css
+:root {
+  --color-text: #1a1a1a;
+  --color-heading: var(--color-text);
+}
+
+[data-brand="ocean"] {
+  --color-heading: #1971c2;
+}
+
+[data-theme="dark"] {
+  --color-text: #ffffff;
+  --color-heading: var(--color-text);
+}
+```
+
+With both on the page, dark's block comes last, so Ocean loses its heading color.
+
+### Add a block for each combination
+
+A brand's block doesn't know which theme it's used with, and a theme's block doesn't know the brand. So when a token depends on both, add a block for each combination. That fixes both examples. Put it last:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    { input: { brand: "*" }, selector: '[data-brand="{brand}"]' },
+    { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
+    {
+      input: { brand: "*", theme: "*" },
+      selector: '[data-brand="{brand}"][data-theme="{theme}"]'
+    },
+  ]
+}
+```
+
+With the palette tokens, Ocean in dark mode now has a block of its own:
+
+```css
+[data-brand="ocean"][data-theme="dark"] {
+  --palette-brand-300: #74c0fc;
+  --palette-brand-600: #1971c2;
+  --color-primary: var(--palette-brand-300);
+}
+```
+
+### Name both on nested elements
+
+A combination's block only applies to an element with both attributes. So if you put a brand inside a theme, repeat the theme:
+
+```html
+<html data-theme="dark">
+  <article data-brand="ocean">…</article>                    <!-- #1971c2, too dark -->
+  <article data-brand="ocean" data-theme="dark">…</article>  <!-- #74c0fc -->
+</html>
+```
+
+It's the same for a theme inside a brand: repeat the brand.
+
+If you'd rather not have to remember that, use one attribute for both.
+
+## One attribute for both
+
+Here, you name the combination instead of each part:
+
+```html
+<html data-theme="ocean-dark">
+```
+
+It takes one line of config:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    { input: { brand: "*", theme: "*" }, selector: '[data-theme="{brand}-{theme}"]' },
+  ]
+}
+```
+
+Every combination gets its own block:
+
+```css
+[data-theme="ocean-dark"] {
+  --palette-brand-300: #74c0fc;
+  --palette-brand-600: #1971c2;
+  --color-primary: var(--palette-brand-300);
+}
+```
+
+You can't leave half of it out, so it's right however you nest them:
+
+```html
+<html data-theme="default-dark">
+  <article data-theme="ocean-dark">…</article>  <!-- #74c0fc -->
+</html>
+```
+
+The cost is in your HTML. To switch the page to dark, you change every `data-theme` on it, not only the one on `<html>`.
+
+The idea comes from Donnie D'Amato's [Mise en Mode](https://mode.place), where every part of a page names the finished look it wants.
+
+<SiteAside type="note">
+  Both ways write a block for every combination, so five brands and two themes make ten. If each of your sites only shows one brand, [write a file for each](/docs/custom-selectors#separate-files) instead.
+</SiteAside>
+
+## An exception for one combination
+
+In the palette example, one rule covers every brand: in dark mode, use the lighter shade. But sometimes only one brand is different, and there's no rule to write.
+
+Say every brand's dark surface is gray, except Ocean's, which is blue. Give Ocean a dark theme of its own:
+
+```json title="tokens.resolver.json"
+{
+  "type": "modifier",
+  "name": "theme",
+  "default": "light",
+  "contexts": {
+    "light": [],
+    "dark": [{ "$ref": "./dark.json" }],
+    "dark-ocean": [{ "$ref": "./dark.json" }, { "$ref": "./dark-ocean.json" }]
+  }
+}
+```
+
+`dark-ocean` starts from `dark.json`, so its own file only needs what's different:
+
+```json title="dark-ocean.json"
+{
+  "color": {
+    "$type": "color",
+    "surface": { "$value": "#0c2d3f" }
+  }
+}
+```
+
+Then use it with the brand:
+
+```html
+<html data-brand="ocean" data-theme="dark-ocean">
+```
+
+## When two modifiers set the same token
+
+If `ocean.json` and `dark.json` both set `color.surface`, only one can win. In your tokens, it's the modifier listed later in your resolver, so here it's dark.
+
+If you write your own `permutations`, list them in the same order as your resolver. In CSS the later block wins, so the two then agree.

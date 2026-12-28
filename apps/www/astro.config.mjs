@@ -100,6 +100,8 @@ export default defineConfig({
                                         "docs/cube-css",
                                         "docs/working-with-cube-css",
                                         "docs/theming",
+                                        "docs/custom-selectors",
+                                        "docs/combining-modifiers",
                                         "docs/resolver",
                                         "docs/fluid-space-and-type",
                                         "docs/color-formats",

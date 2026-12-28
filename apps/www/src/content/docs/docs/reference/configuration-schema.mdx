@@ -287,7 +287,7 @@ permutations: [
 ]
 ```
 
-A group your tokens don't have is an error. sugarcube warns when a block leaves out a variable the group needs. See [Groups](/docs/theming#groups-write-only-some-of-your-tokens).
+A group your tokens don't have is an error. sugarcube warns when a block leaves out a variable the group needs. See [Groups](/docs/custom-selectors#groups-write-only-some-of-your-tokens).
 
 Permutations can target different output files:
 
@@ -314,7 +314,7 @@ permutations: [
 
 When two modifiers change the same token, list their permutations in the resolver's order, so the CSS agrees with your tokens.
 
-See [Theming](/docs/theming) for full documentation on permutations.
+See [Custom selectors](/docs/custom-selectors) for examples.
 
 ### `variables.redeclare`
 
@@ -329,7 +329,7 @@ How much each block writes. A permutation's own `redeclare` wins.
 
 With `"none"` or `"dependents"`, your defaults have to be on the page, and every modifier in your resolver needs a `default`. The block of your defaults always has every variable.
 
-When left out, a block writes `"dependents"` if your defaults are on `:root` or `html` in the same file. If they aren't, it writes everything. See [How much each block writes](/docs/theming#how-much-each-block-writes).
+When left out, a block writes `"dependents"` if your defaults are on `:root` or `html` in the same file. If they aren't, it writes everything. See [How much each block writes](/docs/custom-selectors#how-much-each-block-writes).
 
 ```ts
 variables: {

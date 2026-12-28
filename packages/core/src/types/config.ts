@@ -26,7 +26,7 @@ export type VariableNameFunction = (path: string) => string;
 /**
  * One resolver input, and where its variables are written.
  *
- * @see {@link https://sugarcube.sh/docs/theming/#custom-selectors-the-permutations-api | The permutations API}
+ * @see {@link https://sugarcube.sh/docs/custom-selectors/ | The permutations API}
  */
 export type PermutationConfig = {
     /**
@@ -84,7 +84,7 @@ export type PermutationConfig = {
  * Use `"none"` or `"dependents"` only if your defaults are always on the page. Every modifier needs a
  * `default` too.
  *
- * @see {@link https://sugarcube.sh/docs/theming/#how-much-each-block-writes | How much each block writes}
+ * @see {@link https://sugarcube.sh/docs/custom-selectors/#how-much-each-block-writes | How much each block writes}
  */
 export type Redeclare = "none" | "dependents" | "all";
 
@@ -213,7 +213,7 @@ export interface VariablesConfig {
      *
      * Use `"none"` for smaller CSS when your selectors are only ever on `<html>`.
      *
-     * @see {@link https://sugarcube.sh/docs/theming/#how-much-each-block-writes | How much each block writes}
+     * @see {@link https://sugarcube.sh/docs/custom-selectors/#how-much-each-block-writes | How much each block writes}
      */
     redeclare?: Redeclare;
 

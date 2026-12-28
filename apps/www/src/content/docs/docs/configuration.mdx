@@ -312,8 +312,8 @@ Say body text is `16px` by default, grows to `24px` from `md` up, and `lg` doesn
 }
 ```
 
-When two modifiers change the same token, list their permutations in the resolver's order, so the CSS agrees with your tokens (see [Theming](/docs/theming#when-a-brand-and-a-theme-set-the-same-token)).
+When two modifiers change the same token, list their permutations in the resolver's order, so the CSS agrees with your tokens (see [Combining modifiers](/docs/combining-modifiers#when-two-modifiers-set-the-same-token)).
 
-Each block also declares again the variables that refer to what it changed, so a theme works on any element, not only `<html>`. To choose how much each block writes, use `redeclare` (see [How much each block writes](/docs/theming#how-much-each-block-writes)).
+Each block also declares again the variables that refer to what it changed, so a theme works on any element, not only `<html>`. To choose how much each block writes, use `redeclare` (see [How much each block writes](/docs/custom-selectors#how-much-each-block-writes)).
 
 For full theming documentation, see [theming](/docs/theming).

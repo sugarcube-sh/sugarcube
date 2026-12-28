@@ -1,15 +1,13 @@
 ---
 title: Theming
+description: Add light, dark and other themes to your tokens.
 ---
 
-import SiteAside from "@/src/components/site-alert/SiteAside.astro";
-import Table from "@/src/components/Table.astro";
+A theme is a set of changes to your tokens, such as dark mode. You list your themes in your [resolver](/docs/resolver), and sugarcube writes the CSS for each one. You don't need a config file.
 
-Sugarcube supports theming through **modifiers** — named variations that override your base token values.
+## Light and dark
 
-## Basic: zero-config dark mode
-
-Define a modifier with a `default` in your [resolver document](/docs/resolver) and you're done. No config file needed.
+Add a modifier to your resolver, with a context for each theme and a `default`:
 
 ```json title="tokens.resolver.json"
 {
@@ -36,7 +34,7 @@ Define a modifier with a `default` in your [resolver document](/docs/resolver) a
 }
 ```
 
-Sugarcube generates:
+sugarcube writes:
 
 ```css
 :root {
@@ -50,31 +48,9 @@ Sugarcube generates:
 }
 ```
 
-The default context ("light") goes to `:root`. Non-default contexts get a `[data-{modifier}="{context}"]` selector automatically. Each block declares what its context changes, plus the variables that refer to what it changed, so the theme also works on a nested element (see [Theming nested elements](#theming-nested-elements)).
+Your default theme goes on `:root`. Every other theme gets a `data-` attribute, named after your modifier.
 
-### Using it in HTML
-
-Set the data attribute to switch themes:
-
-```html
-<!-- Light mode (default — no attribute needed) -->
-<html>
-
-<!-- Dark mode -->
-<html data-theme="dark">
-```
-
-You can scope themes to specific elements too:
-
-```html
-<div data-theme="dark">
-  <!-- only this section uses dark variables -->
-</div>
-```
-
-### Override files
-
-Override files only need the tokens that change. Everything else inherits from the base set:
+The dark file only needs the tokens that change:
 
 ```json title="dark.json"
 {
@@ -86,15 +62,20 @@ Override files only need the tokens that change. Everything else inherits from t
 }
 ```
 
-<SiteAside type="tip">
-  Keep override files focused. Only include tokens that actually change — this makes it clear what each theme modifies.
-</SiteAside>
+## Switching themes
 
-### More than two contexts
+Set the attribute on `<html>`:
 
-You can define as many contexts as you need:
+```html
+<html>                    <!-- light, the default -->
+<html data-theme="dark">  <!-- dark -->
+```
 
-```json
+## Adding more themes
+
+Add a context for each one:
+
+```json title="tokens.resolver.json"
 {
   "type": "modifier",
   "name": "theme",
@@ -107,23 +88,17 @@ You can define as many contexts as you need:
 }
 ```
 
-Generates:
+Each one gets its own block:
 
 ```css
 :root { /* light */ }
-[data-theme="dark"] { /* dark overrides */ }
-[data-theme="high-contrast"] { /* high-contrast overrides */ }
+[data-theme="dark"] { /* what dark changes */ }
+[data-theme="high-contrast"] { /* what high contrast changes */ }
 ```
 
----
+## Following the system setting
 
-## Custom selectors: the permutations API
-
-When the auto-generated data attribute selectors aren't enough, use `variables.permutations` in your config to control exactly how each context maps to CSS.
-
-### Media queries
-
-Follow the user's OS preference with zero JavaScript:
+To use dark mode when someone's device does, write the dark block inside a media query. This needs a config:
 
 ```ts title="sugarcube.config.ts"
 import { defineConfig } from "@sugarcube-sh/cli";
@@ -143,334 +118,46 @@ export default defineConfig({
 });
 ```
 
-Output:
+It writes:
 
 ```css
 :root {
   --color-surface: #ffffff;
+  --color-text: #1a1a1a;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --color-surface: #1a1a1a;
+    --color-text: #ffffff;
   }
 }
 ```
 
-The `atRule` option works with any CSS at-rule — `prefers-color-scheme`, `prefers-contrast`, `pointer`, etc.
+[Custom selectors](/docs/custom-selectors) explains `permutations`.
 
-<SiteAside type="note">
-  When you define `permutations`, nothing is generated for you. List every context you want, the default first. Listed later, the default block overrides the others, and sugarcube warns: `the default isn't listed first`. Leave the light permutation out above, and you get only the dark media query block, so light users get no variables.
-</SiteAside>
+## Theming part of a page
 
-### Compound selectors
-
-Selectors can be arrays — they get comma-joined in the output:
-
-```ts
-{
-  input: { theme: "dark" },
-  selector: [
-    "[data-color-mode=light][data-light-theme*=dark]",
-    "[data-color-mode=dark][data-dark-theme*=dark]"
-  ]
-}
-```
-
-Output:
-
-```css
-[data-color-mode=light][data-light-theme*=dark],
-[data-color-mode=dark][data-dark-theme*=dark] {
-  --color-surface: #1a1a1a;
-}
-```
-
-### Every context at once
-
-Listing a block for each context by hand gets tedious when you have a lot of them, and it's easy to forget one when you add a theme later.
-
-Use `"*"` to cover them all in one line. In the selector, put your modifier's name in braces, and sugarcube fills in each context's name. Here the modifier is called `theme`:
-
-```ts
-permutations: [
-  { input: {}, selector: ":root" },
-  { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
-]
-```
-
-With themes `light` and `dark`, that's the same as:
-
-```ts
-permutations: [
-  { input: {}, selector: ":root" },
-  { input: { theme: "light" }, selector: '[data-theme="light"]' },
-  { input: { theme: "dark" }, selector: '[data-theme="dark"]' },
-]
-```
-
-When you add a theme to your resolver, it gets a block without a change to your config. The braces work in `selector`, `atRule` and `path`, with the name of any modifier in that `input`. For a modifier called `brand`, write `{brand}`.
-
-### Using --input from the CLI
-
-The `--input` flag is equivalent to defining a single permutation. Use it for one-off builds:
-
-```bash frame="none"
-sugarcube generate --input theme=dark --selector "[data-theme='dark']"
-```
-
-Without `--selector`, output goes to `:root`:
-
-```bash frame="none"
-sugarcube generate --input brand=ocean --variables dist/ocean.css --variables-only
-```
-
-<SiteAside type="note">
-  When `--input` is used alongside a config that defines `permutations`, the config permutations are ignored. The `--input` flag always takes priority.
-</SiteAside>
-
-### Separate files
-
-By default, every block goes in one file. Use `path` to write a block to a file of its own.
-
-Say you run the same product for several customers, and your resolver has a `brand` modifier with a context for each of them. A customer's site never shows another brand, so it doesn't need the CSS for the others:
-
-```ts title="sugarcube.config.ts"
-variables: {
-  permutations: [
-    { input: { brand: "ocean" }, selector: ":root", path: "dist/ocean.css" },
-    { input: { brand: "forest" }, selector: ":root", path: "dist/forest.css" },
-  ]
-}
-```
-
-<SiteAside type="caution">
-  `path` only works with the CLI. The Vite plugin ignores it and puts every block in one stylesheet, so `forest` would override `ocean` here. With Vite, give each brand its own selector instead, such as `[data-brand="ocean"]`.
-</SiteAside>
-
-Or from the CLI:
-
-```bash frame="none"
-sugarcube generate --input brand=ocean --variables dist/ocean.css --variables-only
-sugarcube generate --input brand=forest --variables dist/forest.css --variables-only
-sugarcube generate --utilities-only
-```
-
-Each site then loads its own file, and you don't need `data-brand` in your HTML:
+The attribute works on any element, not only `<html>`:
 
 ```html
-<link rel="stylesheet" href="/ocean.css">
+<html>
+  <aside data-theme="dark">Always dark</aside>
+</html>
 ```
 
-Load only one of these files on a page, because each one sets every variable. To load a brand's file on top of a shared one instead, set [`redeclare: "dependents"`](#how-much-each-block-writes) on it.
-
-If you have dark mode too, write it to the same file as its brand. With `"*"`, two lines cover every brand:
-
-```ts title="sugarcube.config.ts"
-variables: {
-  permutations: [
-    { input: { brand: "*" }, selector: ":root", path: "dist/{brand}.css" },
-    { input: { brand: "*", theme: "dark" }, selector: '[data-theme="dark"]', path: "dist/{brand}.css" },
-  ]
-}
-```
-
-### Groups: write only some of your tokens
-
-If a theme changes your colors and your fonts, its block has both. That's usually what you want, because the whole page changes together. But sometimes part of a page should only get some of those changes.
-
-Say your site has a holiday look, with its own colors and heading font. On a normal page, you want one banner in the holiday colors. It should keep your usual fonts, so it still matches the page around it. That's what `group` is for: it writes only the part you choose.
-
-Here are your usual tokens:
-
-```json title="base.json"
-{
-  "color": {
-    "$type": "color",
-    "surface": { "$value": "#ffffff" },
-    "text": { "$value": "#1a1a1a" }
-  },
-  "font": {
-    "$type": "fontFamily",
-    "body": { "$value": "Inter" },
-    "heading": { "$value": "Inter" }
-  }
-}
-```
-
-A group is a name you put tokens under. This file has two: `color` and `font`. The holiday look changes tokens in both:
-
-```json title="holiday.json"
-{
-  "color": {
-    "$type": "color",
-    "surface": { "$value": "#7a1f2b" },
-    "text": { "$value": "#fff4e6" }
-  },
-  "font": {
-    "$type": "fontFamily",
-    "heading": { "$value": "Lobster" }
-  }
-}
-```
-
-In your resolver, `holiday` is a context of a modifier called `look`, and the default is `standard`. To write only the holiday colors, add `group: "color"`:
+To go the other way, and keep part of a dark page light, light needs a block of its own. By default it's only on `:root`. Use `"*"` to write a block for every theme:
 
 ```ts title="sugarcube.config.ts"
 variables: {
   permutations: [
     { input: {}, selector: ":root" },
-    { input: { look: "holiday" }, selector: ".holiday-colors", group: "color" },
+    { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
   ]
 }
 ```
 
-The holiday block has no heading font:
-
-```css
-:root {
-  --color-surface: #ffffff;
-  --color-text: #1a1a1a;
-  --font-body: Inter;
-  --font-heading: Inter;
-}
-
-.holiday-colors {
-  --color-surface: #7a1f2b;
-  --color-text: #fff4e6;
-}
-```
-
-So a banner with `class="holiday-colors"` gets the holiday colors, and keeps the fonts from `:root`.
-
-For a group inside another, use its path, such as `group: "color.brand"`. For more than one, use an array.
-
-<SiteAside type="caution">
-  Include every group your colors refer to. Say `color.surface` refers to `palette.red`, and the holiday look changes `palette.red`. With only `group: "color"`, the banner keeps the usual red. Use `group: ["color", "palette"]` instead. sugarcube warns you if you leave one out.
-</SiteAside>
-
-#### Mixing looks
-
-You can also give every look a separate block for each group, then mix them in your HTML. It works with any groups you have. With the `color` and `font` groups from above:
-
-```ts title="sugarcube.config.ts"
-variables: {
-  permutations: [
-    { input: {}, selector: ":root" },
-    { input: { look: "*" }, selector: '[data-look~="{look}/color"]', group: "color" },
-    { input: { look: "*" }, selector: '[data-look~="{look}/font"]', group: "font" },
-  ]
-}
-```
-
-That adds these blocks after `:root`:
-
-```css
-[data-look~="standard/color"] {
-  --color-surface: #ffffff;
-  --color-text: #1a1a1a;
-}
-
-[data-look~="holiday/color"] {
-  --color-surface: #7a1f2b;
-  --color-text: #fff4e6;
-}
-
-[data-look~="standard/font"] {
-  --font-heading: Inter;
-}
-
-[data-look~="holiday/font"] {
-  --font-heading: Lobster;
-}
-```
-
-`:root` already has the standard look, so most of the page needs no `data-look`. The `standard` blocks are for going back to it inside a holiday section:
-
-```html
-<section data-look="holiday/color holiday/font">
-  Holiday colors and fonts
-  <div data-look="standard/font">Holiday colors, usual fonts</div>
-</section>
-```
-
-If you never do that, use `look: "holiday"` instead of `look: "*"`, and you won't get the `standard` blocks.
-
-<SiteAside type="note">
-  This approach is inspired by Donnie D'Amato's [Mise en Mode](https://mode.place). It comes up again in [One attribute for both](#one-attribute-for-both), where it helps with nesting.
-</SiteAside>
-
-## Theming nested elements
-
-Usually you set a theme on `<html>` and everything inside inherits it. But sometimes you want to theme just part of a page — a card, a sidebar, an embedded preview — by putting `data-theme` on a nested element instead of the root.
-
-That needs care when your tokens reference each other in a chain. CSS works out a `var()` where the variable is declared, and inherits the result, not the `var()` chain. So if `--button-background: var(--color-primary)` is declared only on `:root`, a nested element keeps `:root`'s button color, even when its theme changes `--color-primary`.
-
-sugarcube handles this for you: each block also declares again every variable that refers to something it changed, all the way down the chain, composite values included, such as a shadow whose color refers to a changed variable:
-
-```css
-:root {
-  --color-primary: var(--blue-600);
-  --button-background: var(--color-primary);
-}
-
-[data-theme="dark"] {
-  --color-primary: var(--blue-300);
-  --button-background: var(--color-primary);
-}
-```
-
-`--button-background` is declared again in the dark block, so it works out to the lighter blue on any element with `data-theme="dark"`.
-
-### How much each block writes
-
-<SiteAside type="tip">
-  If your defaults are on `:root` or `html`, in the same file as your other blocks, you can skip this.
-</SiteAside>
-
-Say your defaults are on `.app`, and you have both brands and themes. Unlike with `:root` or `html`, sugarcube can't be sure `.app` is on every page, so it writes every variable in every block. Ocean's block then includes the light surface, and turns a dark page light. sugarcube warns you when that could happen:
-
-```txt
-`.brand-ocean` and 1 more write every variable
-use `redeclare: "dependents"` if `.app` is always on the page, or `"all"` if it isn't
-```
-
-If your defaults are always on the page, Ocean's block doesn't need to repeat them. Set `redeclare: "dependents"`, and each block writes only what it changes, plus any variable that refers to something it changed. Without that, a button inside Ocean would keep the default color (see [Theming nested elements](#theming-nested-elements)).
-
-```ts title="sugarcube.config.ts"
-variables: {
-  redeclare: "dependents",
-  permutations: [
-    { input: {}, selector: ".app" },
-    { input: { brand: "ocean" }, selector: ".brand-ocean" },
-    { input: { theme: "dark" }, selector: ".dark" },
-  ]
-}
-```
-
-Say Ocean changes `--color-primary`, and `--button-background` refers to it. This is what each setting writes:
-
-<Table>
-| `redeclare` | What Ocean's block writes | Use it when |
-| --- | --- | --- |
-| `"dependents"` | `--color-primary` and `--button-background` | Your defaults are always on the page |
-| `"none"` | `--color-primary` | Your defaults are always on the page, and your themes are only ever set on `<html>` |
-| `"all"` | Every variable | The block has to work without your defaults |
-</Table>
-
-You can also set it on one permutation, which wins over the project's. Here, Forest's file works by itself:
-
-```ts
-{ input: { brand: "forest" }, selector: ":root", path: "dist/forest.css", redeclare: "all" }
-```
-
-<SiteAside type="caution">
-  With `"none"` or `"dependents"`, your defaults have to be on the page, or variables will be missing. Every modifier in your resolver needs a `default` too, so sugarcube knows what to compare with.
-</SiteAside>
-
-### Keeping part of a page light
-
-Say your site has a dark mode, but an email preview should always be light:
+Now you can put any theme inside any other:
 
 ```html
 <html data-theme="dark">
@@ -478,379 +165,10 @@ Say your site has a dark mode, but an email preview should always be light:
 </html>
 ```
 
-Without a config, sugarcube writes your resolver's default theme to `:root`, and a block for each of the others. So if your default is `light`, there's no `[data-theme="light"]` block, and the preview goes dark with the rest of the page.
+## Where next
 
-To get a block for every theme, whichever one is the default, use `"*"` in your config:
+Light and dark need nothing more than this. If you want something else:
 
-```ts title="sugarcube.config.ts"
-variables: {
-  permutations: [
-    { input: {}, selector: ":root" },
-    { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
-  ]
-}
-```
-
-The first line is for pages with no `data-theme`. The second lets you use any theme, anywhere on a page.
-
-If you also have brands, or any other modifier, see [Nesting brands and themes](#nesting-brands-and-themes).
-
-## Advanced: more than one modifier
-
-If you only have light and dark, you can stop here. Read on if you need more than that, such as a choice of brand, density or contrast. Each of those is its own modifier. The examples from here on use a brand and a theme, but any modifiers work the same way.
-
-### Which setup to use
-
-There are two ways to use a brand and a theme on the same page. Pick one, and you only need to read its section.
-
-**[Separate attributes](#separate-attributes).** Use this for most sites. You can switch the theme without touching the brand, and you don't need a config.
-
-```html
-<html data-brand="ocean" data-theme="dark">
-```
-
-**[One attribute for both](#one-attribute-for-both).** Use this when a page mixes themes as well as brands, and a brand's colors change with the theme. For example, a dark page with a light section, and cards from several brands in each.
-
-```html
-<html data-theme="ocean-dark">
-```
-
-If each of your sites only ever shows one brand, your HTML doesn't need to name it at all. See [Separate files](#separate-files).
-
-### The resolver
-
-The examples all use this resolver, with a modifier for the brand and another for the theme:
-
-```json title="tokens.resolver.json"
-{
-  "version": "2025.10",
-  "resolutionOrder": [
-    {
-      "type": "set",
-      "name": "base",
-      "sources": [{ "$ref": "./base.json" }]
-    },
-    {
-      "type": "modifier",
-      "name": "brand",
-      "default": "default",
-      "contexts": {
-        "default": [],
-        "ocean": [{ "$ref": "./ocean.json" }],
-        "forest": [{ "$ref": "./forest.json" }]
-      }
-    },
-    {
-      "type": "modifier",
-      "name": "theme",
-      "default": "light",
-      "contexts": {
-        "light": [],
-        "dark": [{ "$ref": "./dark.json" }]
-      }
-    }
-  ]
-}
-```
-
-### Separate attributes
-
-Each brand and each theme gets its own attribute:
-
-```html
-<html data-brand="ocean" data-theme="dark">
-```
-
-You don't need a config for this. Every brand and theme gets its own block:
-
-```css
-:root { --color-primary: red; --color-surface: white; }
-[data-brand="ocean"] { --color-primary: blue; }
-[data-brand="forest"] { --color-primary: green; }
-[data-theme="dark"] { --color-surface: #1a1a1a; }
-```
-
-This works because no color depends on both the brand and the theme. They change different tokens, which the DTCG spec calls **orthogonal** and [recommends](https://www.designtokens.org/TR/2025.10/resolver/#orthogonality).
-
-To use other selectors, list the blocks in your config, as in [Custom selectors](#custom-selectors-the-permutations-api). Put them in the same order as your resolver, so brands come before themes here:
-
-```ts title="sugarcube.config.ts"
-import { defineConfig } from "@sugarcube-sh/cli";
-
-export default defineConfig({
-  resolver: "./tokens.resolver.json",
-  variables: {
-    permutations: [
-      { input: {}, selector: ":root" },
-      { input: { brand: "ocean" }, selector: ".brand-ocean" },
-      { input: { brand: "forest" }, selector: ".brand-forest" },
-      { input: { theme: "dark" }, selector: ".dark" },
-    ]
-  }
-});
-```
-
-<SiteAside type="caution">
-  If your default block isn't on `:root` or `html`, or you split these blocks into separate files with [`path`](#separate-files), set [`redeclare: "dependents"`](#how-much-each-block-writes). Otherwise, each brand's block also includes the light surface, so a `.brand-ocean` section inside a `.dark` page turns light again.
-</SiteAside>
-
-#### Brand colors in dark mode
-
-Sometimes a color depends on both the brand and the theme. For example, Ocean's blue might look good in light mode but be too dark to read in dark mode, so you want a lighter blue there.
-
-One way to do that is to give each brand its own palette, and let the theme choose the shade:
-
-```json title="base.json"
-{
-  "palette": {
-    "$type": "color",
-    "brand": {
-      "300": { "$value": "#ffa8a8" },
-      "600": { "$value": "#e03131" }
-    }
-  },
-  "color": {
-    "$type": "color",
-    "primary": { "$value": "{palette.brand.600}" }
-  }
-}
-```
-
-```json title="ocean.json"
-{
-  "palette": {
-    "$type": "color",
-    "brand": {
-      "300": { "$value": "#74c0fc" },
-      "600": { "$value": "#1971c2" }
-    }
-  }
-}
-```
-
-```json title="dark.json"
-{
-  "color": {
-    "$type": "color",
-    "primary": { "$value": "{palette.brand.300}" }
-  }
-}
-```
-
-You write `dark.json` once, and it works for every brand:
-
-```css
-:root {
-  --palette-brand-300: #ffa8a8;
-  --palette-brand-600: #e03131;
-  --color-primary: var(--palette-brand-600);
-}
-
-[data-brand="ocean"] {
-  --palette-brand-300: #74c0fc;
-  --palette-brand-600: #1971c2;
-  --color-primary: var(--palette-brand-600);
-}
-
-[data-theme="dark"] {
-  --color-primary: var(--palette-brand-300);
-}
-```
-
-```html
-<html data-brand="ocean">                    <!-- #1971c2 -->
-<html data-brand="ocean" data-theme="dark">  <!-- #74c0fc -->
-```
-
-The primary color now depends on both the brand and the theme. That's fine when both are on the same element, as they are here. If you need to put one inside the other, such as an Ocean card on a dark page, see [Nesting brands and themes](#nesting-brands-and-themes).
-
-#### One brand's own dark mode
-
-Another way is to give a brand a dark theme of its own. This suits a brand that needs something in dark mode that the others don't. Say Ocean's dark surface is blue, where every other brand's is gray. Add a context to the theme modifier for it:
-
-```json title="tokens.resolver.json"
-{
-  "type": "modifier",
-  "name": "theme",
-  "default": "light",
-  "contexts": {
-    "light": [],
-    "dark": [{ "$ref": "./dark.json" }],
-    "dark-ocean": [{ "$ref": "./dark.json" }, { "$ref": "./dark-ocean.json" }]
-  }
-}
-```
-
-`dark-ocean` starts from the shared `dark.json`, so its own file only needs what's different:
-
-```json title="dark-ocean.json"
-{
-  "color": {
-    "$type": "color",
-    "surface": { "$value": "#0c2d3f" }
-  }
-}
-```
-
-Then use that theme with the brand:
-
-```html
-<html data-brand="ocean" data-theme="dark-ocean">
-```
-
-#### When a brand and a theme set the same token
-
-In the examples so far, each token is set by the brand or by the theme, never both. Keep it that way if you can.
-
-If `ocean.json` and `dark.json` both set `color.surface`, only one can win. It's the one listed later in your resolver, so here it's dark.
-
-If you list the blocks in your own config, put them in the same order as your resolver. In CSS, the later block wins, so with dark written first, Ocean wins instead:
-
-```css
-[data-theme="dark"] { --color-surface: #1a1a1a; }
-[data-brand="ocean"] { --color-surface: #e0f0ff; }
-```
-
-When one is inside the other, the inner one wins, whatever the order. If you need the resolver's answer everywhere, use [one attribute for both](#one-attribute-for-both).
-
-#### Nesting brands and themes
-
-Say a dark page has a card for the Ocean brand:
-
-```html
-<html data-theme="dark">
-  <article data-brand="ocean">…</article>
-</html>
-```
-
-**If no color depends on both, the card is right.** It has the dark surface from the page and Ocean's own primary color.
-
-**If a color does depend on both, the card is wrong.** With the tokens from [Brand colors in dark mode](#brand-colors-in-dark-mode), it gets `#1971c2`, Ocean's shade for light mode. Ocean's block can't tell that it's inside a dark page.
-
-The same can happen with a theme inside a brand. Say headings are red by default, but Ocean's use the text color, which is white in dark mode:
-
-```css
-:root { --color-text: #1a1a1a; --color-heading: #e03131; }
-[data-brand="ocean"] { --color-heading: var(--color-text); }
-[data-theme="dark"] { --color-text: #ffffff; }
-```
-
-```html
-<html data-brand="ocean">
-  <section data-theme="dark">…</section>  <!-- headings are #1a1a1a, not #ffffff -->
-</html>
-```
-
-The dark block doesn't set the heading color, because the default brand's headings are red in every theme. So the section inherits the color Ocean's headings have on `<html>`, where the text is still dark.
-
-There are three ways to fix both:
-
-**Add a block for each way you nest them.** This is best if the page has one brand and one theme, because your HTML stays the same. Add the last three lines to your config:
-
-```ts title="sugarcube.config.ts"
-variables: {
-  permutations: [
-    { input: {}, selector: ":root" },
-    { input: { brand: "*" }, selector: '[data-brand="{brand}"]' },
-    { input: { theme: "*" }, selector: '[data-theme="{theme}"]' },
-    { input: { brand: "*", theme: "*" }, selector: '[data-theme="{theme}"] [data-brand="{brand}"]' },
-    { input: { brand: "*", theme: "*" }, selector: '[data-brand="{brand}"] [data-theme="{theme}"]' },
-    { input: { brand: "*", theme: "*" }, selector: '[data-brand="{brand}"][data-theme="{theme}"]' },
-  ]
-}
-```
-
-The first of them is for a brand inside a theme. The output has a block for Ocean inside dark, so the card gets `#74c0fc`:
-
-```css
-[data-theme="dark"] [data-brand="ocean"] {
-  --palette-brand-300: #74c0fc;
-  --palette-brand-600: #1971c2;
-  --color-primary: var(--palette-brand-300);
-}
-```
-
-The second is for a theme inside a brand. The output has a block for dark inside Ocean, so the headings get `#ffffff`:
-
-```css
-[data-brand="ocean"] [data-theme="dark"] {
-  --color-text: #ffffff;
-  --color-heading: var(--color-text);
-}
-```
-
-The third is for a brand and a theme on the same element. Keep it last, so an element's own brand and theme win over the ones it's inside.
-
-<SiteAside type="caution">
-  Don't use this if you put themes inside other themes, or brands inside other brands. An Ocean card in a light section of a dark page is inside both, and CSS uses the later block, not the nearest. Use [one attribute for both](#one-attribute-for-both) instead.
-</SiteAside>
-
-**Name both on the nested element.** This is the quickest fix if you only have a few. It needs the last line of the config above, for a brand and a theme on the same element:
-
-```html
-<html data-theme="dark">
-  <article data-brand="ocean" data-theme="dark">…</article>  <!-- #74c0fc -->
-</html>
-```
-
-When the page changes theme, change it on the card too. If you forget the theme on a card, it goes back to the wrong shade. For a theme inside a brand, repeat the brand on the section instead.
-
-**Use [one attribute for both](#one-attribute-for-both).** This is right however you nest them. Every nested element names its brand and theme together, so you can't leave one out.
-
-### One attribute for both
-
-Instead of setting the brand and the theme separately, you name the two together:
-
-```html
-<html data-theme="ocean-dark">
-```
-
-Each pair, such as Ocean in dark mode, has its own block of CSS. An element uses one block for both, so it doesn't matter which brand or theme it's inside. The idea comes from Donnie D'Amato's [Mise en Mode](https://mode.place), where every part of a page names the finished look it wants.
-
-sugarcube can write these blocks for you. In your config, set both modifiers to `"*"`, which means every brand with every theme:
-
-```ts title="sugarcube.config.ts"
-variables: {
-  permutations: [
-    { input: {}, selector: ":root" },
-    { input: { brand: "*", theme: "*" }, selector: '[data-theme="{brand}-{theme}"]' },
-  ]
-}
-```
-
-With the tokens from [Brand colors in dark mode](#brand-colors-in-dark-mode), the output has, among the rest:
-
-```css
-[data-theme="default-dark"] {
-  --palette-brand-300: #ffa8a8;
-  --palette-brand-600: #e03131;
-  --color-primary: var(--palette-brand-300);
-}
-
-[data-theme="ocean-dark"] {
-  --palette-brand-300: #74c0fc;
-  --palette-brand-600: #1971c2;
-  --color-primary: var(--palette-brand-300);
-}
-```
-
-Each block has every value the brand or the theme changes, so it's right wherever you put it:
-
-```html
-<div data-theme="default-dark">
-  <div data-theme="ocean-dark">…</div>  <!-- #74c0fc -->
-</div>
-```
-
-There are two costs:
-
-- **Your HTML names the pair.** To switch the page to dark, you change every `data-theme` on it, not only the one on `<html>`.
-- **Pairs multiply.** Five brands and two themes make ten blocks.
-
----
-
-## Learn more
-
-- [Resolver documents](/docs/resolver) — Full resolver specification
-- [Configuration schema](/docs/reference/configuration-schema) — All config options
-- [CLI commands](/docs/reference/cli-commands) — `--input`, `--selector`, and other flags
+- <span id="custom-selectors-the-permutations-api"></span>**Your own selectors, a file for each theme, or a theme for only part of your tokens:** [Custom selectors](/docs/custom-selectors).
+- **More than one modifier,** such as theme, brand or density: [Combining modifiers](/docs/combining-modifiers).
+- <span id="theming-nested-elements"></span>**Why a theme's block repeats some variables:** [How much each block writes](/docs/custom-selectors#how-much-each-block-writes).
