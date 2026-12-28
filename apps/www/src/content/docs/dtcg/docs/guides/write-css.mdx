@@ -153,6 +153,66 @@ The light rule now sets `--color-gray-800` back too:
 }
 ```
 
+### Add brands
+
+Say you have brands as well as themes, each with its own attribute. A brand changes only `color.accent`, and dark changes only `color.background`. You want an Ocean card to work on a dark page:
+
+```html
+<html data-mode="dark">
+  <article data-brand="ocean">…</article>
+</html>
+```
+
+Compare brands with brands, and themes with themes:
+
+```ts
+const base = tokens.getPermutation();
+const ocean = tokens.getPermutation({ brand: "ocean" });
+const forest = tokens.getPermutation({ brand: "forest" });
+const dark = tokens.getPermutation({ mode: "dark" });
+
+toCSS([
+  { selector: ":root", declarations: writer.getDeclarations(base) },
+  {
+    selector: '[data-brand="ocean"]',
+    declarations: writer.getDeclarationsDifferentFrom(ocean, [base, forest]),
+  },
+  {
+    selector: '[data-brand="forest"]',
+    declarations: writer.getDeclarationsDifferentFrom(forest, [base, ocean]),
+  },
+  {
+    selector: '[data-mode="dark"]',
+    declarations: writer.getDeclarationsDifferentFrom(dark, [base]),
+  },
+]);
+```
+
+```css
+:root {
+    --color-accent: rgb(224 49 49);
+    --color-background: rgb(255 255 255);
+}
+
+[data-brand="ocean"] {
+    --color-accent: rgb(25 113 194);
+}
+
+[data-brand="forest"] {
+    --color-accent: rgb(47 158 68);
+}
+
+[data-mode="dark"] {
+    --color-background: rgb(26 26 26);
+}
+```
+
+The card gets its accent color from Ocean, and its background from the dark page.
+
+Don't add `dark` to Ocean's list. `ocean` is Ocean in light mode, so its background is different from dark's. Ocean's rule would then set the background to white, and the card would turn light on a dark page.
+
+This works when brands and themes change different tokens. If a color depends on both, give each pair its own rule, such as `[data-theme="ocean-dark"]`, and compare it with all the other pairs.
+
 ### Use one value from another theme
 
 Say you want a banner on your light page to use dark's accent color, and nothing else from dark. Use `compare` to choose which tokens to look at:
