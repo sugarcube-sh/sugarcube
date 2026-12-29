@@ -218,7 +218,7 @@ Modifiers provide themed variations of your tokens. See [Theming](/docs/theming)
 - **`default`** — Which context is the baseline, used when no input is given. Without `permutations` in your config, sugarcube needs one: a modifier with no default is an error
 - **`contexts`** — Map of context names to source arrays
 
-The resolver defines *what* your modifier contexts are. By default, the default context goes to `:root`, and each other context gets a `[data-{modifier}="{context}"]` block. To use other selectors, list `permutations` in your config. See [Theming](/docs/theming) for details.
+The resolver defines *what* your modifier contexts are. By default, the default context goes to `:root`, and each other context gets a `[data-{modifier}="{context}"]` block. To use other selectors, list `permutations` in your config. See [Custom selectors](/docs/custom-selectors).
 
 ## Resolution order
 

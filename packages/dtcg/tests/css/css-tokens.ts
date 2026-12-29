@@ -1,14 +1,19 @@
-import { type DesignTokens, type Token, readFromMemory } from "../../src/index.js";
+import {
+    type DesignTokens,
+    type ReadOptions,
+    type Token,
+    readFromMemory,
+} from "../../src/index.js";
 import { lightDark, oneFile } from "../token-files.js";
 
 export const px = (value: number) => ({ value, unit: "px" });
 export const color = (value: unknown) => ({ $type: "color", $value: value });
 
-export function read(files: Record<string, unknown>): DesignTokens {
+export function read(files: Record<string, unknown>, options?: ReadOptions): DesignTokens {
     const texts = Object.fromEntries(
         Object.entries(files).map(([path, json]) => [path, JSON.stringify(json)]),
     );
-    return readFromMemory({ files: texts }, { hexStringColors: true });
+    return readFromMemory({ files: texts }, { hexStringColors: true, ...options });
 }
 
 export function one(json: Record<string, unknown>): DesignTokens {

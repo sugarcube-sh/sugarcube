@@ -228,6 +228,7 @@ Each permutation has:
 - **`atRule`**: Optional at-rule wrapper (e.g., `@media (prefers-color-scheme: dark)`)
 - **`path`**: Optional output file path (defaults to `variables.path`)
 - **`group`**: Optional group to write, or an array of groups (defaults to every group)
+- **`redeclare`**: Optional, how much the block writes (defaults to [`variables.redeclare`](#variablesredeclare))
 
 #### How `input` works
 
@@ -286,7 +287,7 @@ permutations: [
 ]
 ```
 
-A group your tokens don't have is an error. sugarcube warns when a block leaves out a variable the group needs. See [Groups](/docs/theming#groups-write-only-some-of-your-tokens).
+A group your tokens don't have is an error. sugarcube warns when a block leaves out a variable the group needs. See [Groups](/docs/custom-selectors#groups-write-only-some-of-your-tokens).
 
 Permutations can target different output files:
 
@@ -313,22 +314,30 @@ permutations: [
 
 When two modifiers change the same token, list their permutations in the resolver's order, so the CSS agrees with your tokens.
 
-See [Theming](/docs/theming) for full documentation on permutations.
+See [Custom selectors](/docs/custom-selectors) for examples.
 
-### `variables.redeclareDependents`
+### `variables.redeclare`
 
-**Type:** `boolean`
-**Default:** `true`
+**Type:** `"none" | "dependents" | "all"`
+**Optional**
 
-Writes a variable again in a block where something it refers to changes, so a selector such as `[data-theme="dark"]` works on any element, not only on `<html>`. Set it to `false` for smaller CSS when your themes are only ever set on `<html>`. See [Theming nested elements](/docs/theming#theming-nested-elements).
+How much each block writes. A permutation's own `redeclare` wins.
+
+- **`"none"`**: only the variables that differ from your defaults.
+- **`"dependents"`**: the variables that differ, plus any variable that refers to one of those. A selector such as `[data-theme="dark"]` then works on any element, not only on `<html>`.
+- **`"all"`**: every variable, so the block works on a page without your defaults.
+
+With `"none"` or `"dependents"`, your defaults have to be on the page, and every modifier in your resolver needs a `default`. The block of your defaults always has every variable.
+
+When left out, a block writes `"dependents"` if your defaults are on `:root` or `html` in the same file. If they aren't, it writes everything. See [How much each block writes](/docs/custom-selectors#how-much-each-block-writes).
 
 ```ts
 variables: {
-  redeclareDependents: false
+  redeclare: "none"
 }
 ```
 
-It used to be called `propagateDependents`, and was off by default. The old name still works, with a warning, until 1.0.
+It replaces `redeclareDependents`, and the older `propagateDependents`. Both still work, with a warning, until 1.0. Use `redeclare: "none"` for `false`, and leave it out for `true`.
 
 ## utilities
 
@@ -503,8 +512,7 @@ export default defineConfig({
     transforms: {
       fluid: { min: 320, max: 1200 },
       colorFallbackStrategy: "native"
-    },
-    redeclareDependents: true
+    }
   },
   utilities: {
     path: "src/styles/utilities.gen.css"

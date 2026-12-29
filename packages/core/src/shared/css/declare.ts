@@ -5,7 +5,7 @@ import {
     PermutationError,
     type Token,
 } from "@sugarcube-sh/dtcg";
-import { type CSSDeclarations, type CSSWriter, createCSSWriter } from "@sugarcube-sh/dtcg/css";
+import { type CSSDeclaration, type CSSWriter, createCSSWriter } from "@sugarcube-sh/dtcg/css";
 import type { PermutationConfig, InternalConfig } from "../../types/config.js";
 import { type ListedPermutation, listPermutations } from "../combinations.js";
 import type { AnyDiagnostic } from "../../types/diagnostics.js";
@@ -17,14 +17,14 @@ import {
 } from "../diagnostics.js";
 import { findGroupProblems, getPathsInGroup } from "./groups.js";
 import { findFallbacks } from "./polyfill.js";
-import { getRedeclareOption } from "./redeclare.js";
+import { getRedeclare, needsDefaults } from "./redeclare.js";
 import { findTextZoomProblems } from "./text-zoom.js";
 import { createCSSWriterOptions } from "./writer-options.js";
 
 export interface DeclaredPermutation extends ListedPermutation {
     permutation: Permutation;
     path: string;
-    declared: CSSDeclarations;
+    declarations: readonly CSSDeclaration[];
     pathsInGroup?: ReadonlySet<string>;
 }
 
@@ -72,13 +72,18 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
         };
     }
     const configured = config.variables.permutations ?? [];
-    const required = configured.length === 0 ? findDefaultRequired(tokens) : undefined;
+    const required =
+        configured.length === 0 || needsDefaults(config) ? findDefaultRequired(tokens) : undefined;
     if (required) {
         return {
             tokens,
             writer,
             entries: [],
-            diagnostics: [...tokens.diagnostics, required, ...deprecated],
+            diagnostics: [
+                ...tokens.diagnostics.filter((each) => !isAboutAddedInput(each, configured)),
+                required,
+                ...deprecated,
+            ],
         };
     }
 
@@ -94,7 +99,7 @@ export function declare(tokens: DesignTokens, config: InternalConfig): Declarati
             ...tokens.diagnostics,
             ...deprecated,
             ...findDefaultsNotFirst(entries),
-            ...findGroupProblems(entries, getRedeclareOption(config)),
+            ...findGroupProblems(entries, findPermutation(tokens, {})),
             ...locateProblems(tokens, [
                 ...findTextZoomProblems(
                     permutations,
@@ -140,7 +145,8 @@ function getDeclaredPermutations(
                 selector: toSelector(input),
                 input,
                 path: config.variables.path,
-                declared: writer.getDeclarations(permutation),
+                redeclare: getRedeclare(config),
+                declarations: writer.getDeclarations(permutation),
             };
         });
     }
@@ -152,7 +158,8 @@ function getDeclaredPermutations(
                 ...listed,
                 permutation,
                 path: listed.path ?? config.variables.path,
-                declared: writer.getDeclarations(permutation),
+                redeclare: getRedeclare(config, listed),
+                declarations: writer.getDeclarations(permutation),
                 ...(listed.group !== undefined && {
                     pathsInGroup: getPathsInGroup(permutation, listed.group),
                 }),
@@ -173,7 +180,7 @@ function findDefaultsNotFirst(toWrite: DeclaredPermutation[]): AnyDiagnostic[] {
     });
 }
 
-function formatSelector(selector: string | readonly string[]): string {
+export function formatSelector(selector: string | readonly string[]): string {
     return typeof selector === "string" ? selector : selector.join(", ");
 }
 
@@ -222,14 +229,19 @@ function findDefaultRequired(tokens: DesignTokens): AnyDiagnostic | undefined {
     };
 }
 
+function isAboutAddedInput(
+    diagnostic: AnyDiagnostic,
+    configured: readonly PermutationConfig[],
+): boolean {
+    return diagnostic.kind === "input-invalid" && diagnostic.detail.input >= configured.length;
+}
+
 function findMissingHex(
-    declared: CSSDeclarations[],
+    declared: (readonly CSSDeclaration[])[],
     skip: (token: Token) => boolean,
 ): TokenProblem[] {
     const found = new Map<string, TokenProblem>();
-    const declaredTokens = new Set(
-        declared.flatMap(({ declarations }) => declarations.map(({ token }) => token)),
-    );
+    const declaredTokens = new Set(declared.flatMap((lines) => lines.map(({ token }) => token)));
     const missing = [...declaredTokens].flatMap((token) => findFallbacks(token, skip).missing);
     for (const { token, colorSpace } of missing) {
         const key = `${token.path}\u0000${colorSpace}`;
@@ -239,9 +251,9 @@ function findMissingHex(
     return [...found.values()];
 }
 
-function findSameVariableNames(declared: CSSDeclarations[]): TokenProblem[] {
+function findSameVariableNames(declared: (readonly CSSDeclaration[])[]): TokenProblem[] {
     const found = new Map<string, TokenProblem>();
-    for (const { declarations: lines } of declared) {
+    for (const lines of declared) {
         const first = new Map<string, string>();
         for (const { name, token } of lines) {
             const earlier = first.get(name);

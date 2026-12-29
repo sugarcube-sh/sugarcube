@@ -194,8 +194,28 @@ it("takes any CSS property in utility classes and any modifier in an input", () 
     ).toEqual([]);
 });
 
-it("still takes the old name of redeclareDependents, so its rename can be pointed out", () => {
+it("still takes the old names of redeclare, so the rename can be pointed out", () => {
     expect(mistakesIn({ variables: { propagateDependents: true } })).toEqual([]);
+    expect(mistakesIn({ variables: { redeclareDependents: true } })).toEqual([]);
+});
+
+it("takes redeclare for the project and for one permutation, and lists what it can be", () => {
+    const permutation = { input: { brand: "ocean" }, selector: ".ocean" };
+    expect(
+        mistakesIn({
+            variables: {
+                redeclare: "none",
+                permutations: [{ ...permutation, redeclare: "all" }],
+            },
+        }),
+    ).toEqual([]);
+    expect(
+        mistakesIn({
+            variables: { permutations: [{ ...permutation, redeclare: "everything" }] },
+        }),
+    ).toEqual([
+        '`variables.permutations.0.redeclare` must be "none", "dependents" or "all", not "everything"',
+    ]);
 });
 
 it("ignores a setting that is undefined, as if it were left out", () => {

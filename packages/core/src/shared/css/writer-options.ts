@@ -19,7 +19,7 @@ type SugarcubeWriterOptions = CSSWriterOptions & { skip: (token: Token) => boole
  *
  * @example
  * const writer = createCSSWriter(createCSSWriterOptions(tokens, config));
- * writer.getDeclarations(tokens.getPermutation({ mode: "dark" })).declarations[0]?.name
+ * writer.getDeclarations(tokens.getPermutation({ mode: "dark" }))[0]?.name
  * // => "--color-blue-500"
  */
 export function createCSSWriterOptions(

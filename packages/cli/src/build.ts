@@ -84,8 +84,8 @@ export async function rescan(built: BuildResult): Promise<BuildResult> {
 
 export function getTokenByVariable({ declared }: BuildResult): Map<string, string> {
     const tokenOf = new Map<string, string>();
-    for (const { declared: declarations } of declared.entries) {
-        for (const { name, token } of declarations.declarations) tokenOf.set(name, token.path);
+    for (const { declarations } of declared.entries) {
+        for (const { name, token } of declarations) tokenOf.set(name, token.path);
     }
     return tokenOf;
 }

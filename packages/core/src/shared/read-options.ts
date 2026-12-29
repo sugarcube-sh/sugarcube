@@ -1,5 +1,6 @@
 import type { ReadOptions } from "@sugarcube-sh/dtcg";
 import type { InternalConfig } from "../types/config.js";
+import { needsDefaults } from "./css/redeclare.js";
 import { fluidValidator } from "./fluid.js";
 import { scaleGenerator } from "./scale/generator.js";
 
@@ -14,9 +15,10 @@ import { scaleGenerator } from "./scale/generator.js";
  */
 export function createReadOptions(config: InternalConfig): ReadOptions {
     const listed = config.variables.permutations ?? [];
+    const defaults = needsDefaults(config) ? [{}] : [];
     return {
         ...(listed.length > 0
-            ? { inputs: listed.map(({ input }) => input) }
+            ? { inputs: [...listed.map(({ input }) => input), ...defaults] }
             : { inputs: "each-context" }),
         generators: [scaleGenerator],
         extensionValidators: [fluidValidator],

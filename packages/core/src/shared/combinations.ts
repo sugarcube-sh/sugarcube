@@ -1,5 +1,5 @@
 import type { DesignTokens, Input } from "@sugarcube-sh/dtcg";
-import type { PermutationConfig } from "../types/config.js";
+import type { PermutationConfig, Redeclare } from "../types/config.js";
 
 export const EVERY_CONTEXT = "*";
 
@@ -23,6 +23,7 @@ export interface ListedPermutation {
     readonly atRule?: string;
     readonly path?: string;
     readonly group?: string | readonly string[];
+    readonly redeclare?: Redeclare | boolean;
 }
 
 /**
@@ -52,7 +53,7 @@ export function listPermutations(
 }
 
 function fillIn(
-    { selector, atRule, path, group }: PermutationConfig,
+    { selector, atRule, path, group, redeclare }: PermutationConfig,
     input: Input,
 ): ListedPermutation {
     const fill = (template: string) =>
@@ -63,5 +64,6 @@ function fillIn(
         atRule: atRule && fill(atRule),
         path: path && fill(path),
         group,
+        redeclare,
     };
 }

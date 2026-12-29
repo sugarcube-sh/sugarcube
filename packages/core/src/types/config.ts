@@ -26,7 +26,7 @@ export type VariableNameFunction = (path: string) => string;
 /**
  * One resolver input, and where its variables are written.
  *
- * @see {@link https://sugarcube.sh/docs/theming/#custom-selectors-the-permutations-api | The permutations API}
+ * @see {@link https://sugarcube.sh/docs/custom-selectors/ | The permutations API}
  */
 export type PermutationConfig = {
     /**
@@ -63,7 +63,30 @@ export type PermutationConfig = {
      * Leave it out to write every group.
      */
     readonly group?: string | readonly string[];
+    /**
+     * How much this permutation's block writes, such as `"dependents"`.
+     *
+     * @default `variables.redeclare`
+     */
+    readonly redeclare?: Redeclare;
 };
+
+/**
+ * How much a block writes.
+ *
+ * Say `--button-background` refers to `--color-primary`, and a dark block changes `--color-primary`.
+ * With each setting, the dark block writes:
+ *
+ * - `"none"`: only `--color-primary`.
+ * - `"dependents"`: `--color-primary` and `--button-background`.
+ * - `"all"`: every variable, so the block works on a page without your defaults.
+ *
+ * Use `"none"` or `"dependents"` only if your defaults are always on the page. Every modifier needs a
+ * `default` too.
+ *
+ * @see {@link https://sugarcube.sh/docs/custom-selectors/#how-much-each-block-writes | How much each block writes}
+ */
+export type Redeclare = "none" | "dependents" | "all";
 
 /**
  * The viewport widths fluid tokens scale between, in pixels.
@@ -183,19 +206,26 @@ export interface VariablesConfig {
     permutations?: PermutationConfig[];
 
     /**
-     * Writes a variable again where something it refers to changes.
+     * How much each block writes. A permutation's own `redeclare` wins.
      *
-     * Then a selector such as `[data-mode="dark"]` works on any element, not only on `<html>`.
-     * Turn it off for smaller CSS when the selector is only ever on `<html>`.
+     * When left out, a block writes `"dependents"` if your defaults are on `:root` or `html` in the
+     * same file. If they aren't, it writes everything.
      *
-     * @default true
+     * Use `"none"` for smaller CSS when your selectors are only ever on `<html>`.
      *
-     * @see {@link https://sugarcube.sh/docs/theming/#theming-nested-elements | Nested elements}
+     * @see {@link https://sugarcube.sh/docs/custom-selectors/#how-much-each-block-writes | How much each block writes}
+     */
+    redeclare?: Redeclare;
+
+    /**
+     * @deprecated Use `redeclare: "none"` for `false`, and leave it out for `true`. This name still
+     * works, with a warning, until 1.0.
      */
     redeclareDependents?: boolean;
 
     /**
-     * @deprecated Use `redeclareDependents`. This name still works, with a warning, until 1.0.
+     * @deprecated Use `redeclare: "none"` for `false`, and leave it out for `true`. This name still
+     * works, with a warning, until 1.0.
      */
     propagateDependents?: boolean;
 }
@@ -342,6 +372,7 @@ export interface InternalConfig {
             readonly colorFallbackStrategy: ColorFallbackStrategy;
         };
         readonly permutations?: readonly PermutationConfig[];
+        readonly redeclare?: Redeclare;
         readonly redeclareDependents?: boolean;
         readonly propagateDependents?: boolean;
     };

@@ -2,6 +2,7 @@ import type {
     ColorFallbackStrategy,
     FluidViewport,
     PermutationConfig,
+    Redeclare,
     StudioConfig,
     SugarcubeConfig,
     UtilitiesConfig,
@@ -74,12 +75,15 @@ const listOf =
 const selectors = listOf("no-selectors");
 const groups = listOf("no-groups");
 
+const redeclare = oneOf<Redeclare>({ none: true, dependents: true, all: true });
+
 const permutationFields = object<PermutationConfig>({
     input: record(string),
     selector: oneOrArray(nonEmptyString, selectors),
     atRule: optional(string),
     path: optional(string),
     group: optional(oneOrArray(nonEmptyString, groups)),
+    redeclare: optional(redeclare),
 });
 
 const permutation: Check<PermutationConfig> = (
@@ -129,6 +133,7 @@ const variables = object<VariablesConfig>({
         }),
     ),
     permutations: optional(array(permutation)),
+    redeclare: optional(redeclare),
     redeclareDependents: optional(boolean),
     propagateDependents: optional(boolean),
 });

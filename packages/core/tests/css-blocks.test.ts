@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { PermutationError } from "@sugarcube-sh/dtcg";
+import { type CSSWriterOptions, createCSSWriter } from "@sugarcube-sh/dtcg/css";
 import {
     type CSSBlock,
     type CSSBlockInput,
-    type CSSWriterOptions,
     getCSSBlocks,
-    toCSS,
-    createCSSWriter,
-} from "../../src/css.js";
-import { PermutationError } from "../../src/index.js";
+} from "../src/shared/css/blocks/blocks.js";
 import { color, px, read, themed } from "./css-tokens.js";
 
 const palette = {
@@ -26,7 +24,7 @@ const root = { input: {}, selector: ":root" };
 const dark = { input: { mode: "dark" }, selector: '[data-mode="dark"]' };
 
 function written(block: CSSBlock | undefined): string[] {
-    return block?.ruleDeclarations.map(({ name, value }) => `${name}: ${value}`) ?? [];
+    return block?.declarations.map(({ name, value }) => `${name}: ${value}`) ?? [];
 }
 
 describe("getCSSBlocks", () => {
@@ -55,6 +53,46 @@ describe("getCSSBlocks", () => {
         expect(written(later)).toStrictEqual(["--color-ink: #eeeeee"]);
     });
 
+    it("leaves out a token an earlier block wrote, when another theme doesn't have that token", () => {
+        const brands = read({
+            "tokens.resolver.json": {
+                version: "2025.10",
+                resolutionOrder: [
+                    { type: "set", name: "base", sources: [palette] },
+                    {
+                        type: "modifier",
+                        name: "brand",
+                        default: "plain",
+                        contexts: { plain: [], ocean: [], forest: [{ promo: color("#228b22") }] },
+                    },
+                    {
+                        type: "modifier",
+                        name: "mode",
+                        default: "light",
+                        contexts: { light: [], dark: [{ color: { ink: { $value: "#eeeeee" } } }] },
+                    },
+                ],
+            },
+        });
+        const forest = { input: { brand: "forest" }, selector: ".forest" };
+        const [, first, inDark] = getCSSBlocks(brands, [
+            root,
+            forest,
+            {
+                input: { brand: "forest", mode: "dark" },
+                selector: ".forest",
+                atRules: ["@media (prefers-color-scheme: dark)"],
+            },
+            { input: { brand: "ocean" }, selector: ".ocean" },
+        ]);
+        expect(written(first)).toStrictEqual(["--promo: #228b22"]);
+        expect(written(inDark)).toStrictEqual([
+            "--color-ink: #eeeeee",
+            "--color-text: var(--color-ink)",
+            "--color-quote: var(--color-text)",
+        ]);
+    });
+
     it("writes again what a value names through write, not only through a reference", () => {
         const mixed = themed(
             { ...palette, shade: color("#000000") },
@@ -73,14 +111,6 @@ describe("getCSSBlocks", () => {
         );
     });
 
-    it("gives each block the declarations of the theme its input names, from the writer", () => {
-        const writer = createCSSWriter();
-        const [, later] = getCSSBlocks(tokens, [root, dark], { writer });
-        expect(later?.declarations).toBe(
-            writer.getDeclarations(tokens.getPermutation({ mode: "dark" })).declarations,
-        );
-    });
-
     it("throws the read's PermutationError for an input naming a theme the tokens don't have", () => {
         expect(() => getCSSBlocks(tokens, [{ input: { mode: "dim" }, selector: ".dim" }])).toThrow(
             PermutationError,
@@ -88,8 +118,7 @@ describe("getCSSBlocks", () => {
     });
 
     describe("which earlier blocks reach a later one", () => {
-        const inFull = createCSSWriter().getDeclarations(tokens.getPermutation(dark.input))
-            .declarations.length;
+        const inFull = createCSSWriter().getDeclarations(tokens.getPermutation(dark.input)).length;
         const reachedBy = (earlier: Partial<CSSBlockInput>, later: Partial<CSSBlockInput>) => {
             const [, block] = getCSSBlocks(tokens, [
                 { ...root, ...earlier },
@@ -157,13 +186,12 @@ describe("getCSSBlocks", () => {
             { brand: color({ ...p3, components: [0, 1, 0], hex: "#ff0000" }) },
         );
 
-        it("writes a line again only under @supports when only what is supported changes", () => {
-            const [first, later] = getCSSBlocks(wide, [root, dark], {
+        it("writes a line again when only what is supported changes", () => {
+            const [, later] = getCSSBlocks(wide, [root, dark], {
                 writer: createCSSWriter({ writeFallback }),
             });
-            expect(first?.supportsDeclarations.map(({ name }) => name)).toStrictEqual(["--brand"]);
-            expect(written(later)).toStrictEqual([]);
-            expect(later?.supportsDeclarations.map(({ supports }) => supports)).toStrictEqual([
+            expect(written(later)).toStrictEqual(["--brand: #ff0000"]);
+            expect(later?.declarations.map(({ supports }) => supports)).toStrictEqual([
                 [
                     {
                         condition: "(color: color(display-p3 1 1 1))",
@@ -443,48 +471,5 @@ describe("getCSSBlocks, a block with a group", () => {
         const [none, token] = getCSSBlocks(looks, [only("colour"), only("color.surface")]);
         expect(written(none)).toStrictEqual([]);
         expect(written(token)).toStrictEqual([]);
-    });
-});
-
-describe("toCSS", () => {
-    const blocks = getCSSBlocks(tokens, [
-        root,
-        {
-            ...dark,
-            selector: ['[data-mode="dark"]', ".dark"],
-            atRules: ["@media screen", "@supports (color: red)"],
-        },
-    ]);
-
-    it("writes each block as a rule, nested in its at-rules", () => {
-        expect(toCSS(blocks)).toBe(
-            [
-                ":root {",
-                "    --color-ink: #111111;",
-                "    --color-paper: #ffffff;",
-                "    --color-text: var(--color-ink);",
-                "    --color-quote: var(--color-text);",
-                "    --gap: 8px;",
-                "}",
-                "",
-                "@media screen {",
-                "    @supports (color: red) {",
-                '        [data-mode="dark"],',
-                "        .dark {",
-                "            --color-ink: #eeeeee;",
-                "            --color-text: var(--color-ink);",
-                "            --color-quote: var(--color-text);",
-                "        }",
-                "    }",
-                "}",
-                "",
-            ].join("\n"),
-        );
-    });
-
-    it("leaves out a block that writes nothing, and writes nothing for no blocks", () => {
-        const css = toCSS(getCSSBlocks(tokens, [root, { ...root, selector: ".same" }]));
-        expect(css).not.toContain(".same");
-        expect(toCSS(getCSSBlocks(tokens, []))).toBe("");
     });
 });

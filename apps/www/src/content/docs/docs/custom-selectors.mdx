@@ -1,0 +1,302 @@
+---
+title: Custom selectors
+description: Choose the selectors, files and tokens for each theme's CSS.
+---
+
+import SiteAside from "@/src/components/site-alert/SiteAside.astro";
+import Table from "@/src/components/Table.astro";
+
+By default, sugarcube puts your default theme on `:root` and gives every other one a `data-` attribute. To choose the selectors yourself, list them in `permutations`:
+
+```ts title="sugarcube.config.ts"
+import { defineConfig } from "@sugarcube-sh/cli";
+
+export default defineConfig({
+  resolver: "./tokens.resolver.json",
+  variables: {
+    permutations: [
+      { input: { theme: "light" }, selector: ":root" },
+      { input: { theme: "dark" }, selector: ".dark" },
+    ]
+  }
+});
+```
+
+It writes:
+
+```css
+:root {
+  --color-surface: #ffffff;
+}
+
+.dark {
+  --color-surface: #1a1a1a;
+}
+```
+
+`input` says which theme, using the names in your resolver. `{}` means all your defaults.
+
+<SiteAside type="note">
+  Once you set `permutations`, sugarcube only writes the ones you list.
+  List your default first. If it's last, it can override the others.
+</SiteAside>
+
+A block can also have an array of selectors, or an `atRule` to go inside, such as `"@media (prefers-contrast: more)"`:
+
+```ts
+{ input: { theme: "dark" }, selector: [".dark", '[data-theme="dark"]'] }
+```
+
+## Every theme at once
+
+Use `"*"` instead of listing each theme. Put your modifier's name in braces, and sugarcube fills in the name of each theme:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    { input: { theme: "*" }, selector: ".{theme}" },
+  ]
+}
+```
+
+With themes called `light` and `dark`, it writes:
+
+```css
+:root { --color-surface: #ffffff; }
+.light { --color-surface: #ffffff; }
+.dark { --color-surface: #1a1a1a; }
+```
+
+When you add a theme to your resolver, it gets a block without a change to your config. The braces also work in `atRule` and `path`.
+
+## Separate files
+
+Use `path` to write a block to a file of its own. Say you run the same site for several customers, and each one has a brand in your resolver. A customer's site only needs their own CSS:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: { brand: "*" }, selector: ":root", path: "dist/{brand}.css" },
+  ]
+}
+```
+
+With brands called `ocean` and `forest`, it writes `dist/ocean.css` and `dist/forest.css`. Each file has every variable, so load only one of them on a page:
+
+```html
+<link rel="stylesheet" href="/ocean.css">
+```
+
+To add dark mode, write it to the same file as its brand:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: { brand: "*" }, selector: ":root", path: "dist/{brand}.css" },
+    { input: { brand: "*", theme: "dark" }, selector: '[data-theme="dark"]', path: "dist/{brand}.css" },
+  ]
+}
+```
+
+You can also put your defaults in one shared file, so each brand's file only has what that brand changes. To do that, set [`redeclare: "dependents"`](#how-much-each-block-writes) on the brands:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root", path: "dist/shared.css" },
+    { input: { brand: "*" }, selector: ":root", path: "dist/{brand}.css", redeclare: "dependents" },
+  ]
+}
+```
+
+Each page then loads both files, with the brand's last:
+
+```html
+<link rel="stylesheet" href="/shared.css">
+<link rel="stylesheet" href="/ocean.css">
+```
+
+<SiteAside type="caution">
+  `path` only works with the CLI. The Vite plugin ignores it and puts every block in one stylesheet, so the last brand would override the others. With Vite, give each brand its own selector instead, such as `[data-brand="ocean"]`.
+</SiteAside>
+
+## Groups: write only some of your tokens
+
+Say you're building a site like Etsy, where lots of small shops sell their things. Each shop picks its own colors and fonts.
+
+When you visit a shop's page, you see both. But in the search results, shops are listed side by side, and a different font on every card would be hard to read. So there, each card uses its shop's colors, and your site's own font.
+
+Here's one of the shops:
+
+```json title="bakery.json"
+{
+  "color": {
+    "$type": "color",
+    "surface": { "$value": "#fff1e0" },
+    "text": { "$value": "#5c2e0a" }
+  },
+  "typography": {
+    "$type": "fontFamily",
+    "heading": { "$value": "Lobster" }
+  }
+}
+```
+
+`color` and `typography` are groups. Use `group` to write a block with only one of them:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    { input: { shop: "*" }, selector: '[data-shop="{shop}"]' },
+    { input: { shop: "*" }, selector: '[data-shop-colors="{shop}"]', group: "color" },
+  ]
+}
+```
+
+Each shop now has two blocks, one with everything and one with only its colors:
+
+```css
+[data-shop="bakery"] {
+  --color-surface: #fff1e0;
+  --color-text: #5c2e0a;
+  --typography-heading: Lobster;
+}
+
+[data-shop-colors="bakery"] {
+  --color-surface: #fff1e0;
+  --color-text: #5c2e0a;
+}
+```
+
+Use the first on the shop's page, and the second on its card:
+
+```html
+<!-- The bakery's page: its colors and fonts -->
+<body data-shop="bakery">
+
+<!-- Search results: its colors, your fonts -->
+<article data-shop-colors="bakery">
+```
+
+For a group inside another, use its path, such as `group: "color.brand"`. For more than one, use an array.
+
+<SiteAside type="caution">
+  Include every group your colors refer to. Say `color.surface` refers to `palette.cream`, and the bakery changes `palette.cream`. With only `group: "color"`, the card keeps your usual cream. Use `group: ["color", "palette"]` instead. sugarcube warns you if you leave one out.
+</SiteAside>
+
+### Mixing themes
+
+With a block for each group, one element can take its colors from one theme and its fonts from another.
+
+[Mise en Mode](https://mode.place), Donnie D'Amato's approach to theming, has a neat way to write that. You put it all in one attribute, and name the part you want after a slash:
+
+```html
+<section data-mode="easter/color pink/typography">
+```
+
+To write your CSS that way, give each group its own line:
+
+```ts title="sugarcube.config.ts"
+variables: {
+  permutations: [
+    { input: {}, selector: ":root" },
+    {
+      input: { mode: "*" },
+      selector: ['[data-mode="{mode}"]', '[data-mode~="{mode}/color"]'],
+      group: "color"
+    },
+    {
+      input: { mode: "*" },
+      selector: ['[data-mode="{mode}"]', '[data-mode~="{mode}/typography"]'],
+      group: "typography"
+    },
+  ]
+}
+```
+
+Each mode's blocks then work with its full name, or with only a part:
+
+```css
+[data-mode="pink"],
+[data-mode~="pink/color"] {
+  --color-surface: #ffd6e7;
+  --color-text: #5c0a2e;
+}
+
+[data-mode="pink"],
+[data-mode~="pink/typography"] {
+  --typography-heading: Lobster;
+}
+```
+
+So `data-mode="pink"` gets everything, and `data-mode="pink/color"` gets only the colors.
+
+## How much each block writes
+
+Usually you set a theme on `<html>` and everything inside inherits it. But sometimes you only want a theme on one part of the page, such as a card or a sidebar.
+
+That needs care when one variable refers to another. CSS works out a `var()` where it's declared, and nested elements inherit the result. So if `--button-background: var(--color-primary)` is only declared on `:root`, a nested element keeps `:root`'s button color, even when its theme changes `--color-primary`.
+
+To prevent this, sugarcube declares `--button-background` again in the theme's block, where it picks up the new `--color-primary`. It does this for every variable that depends on something the theme changes, including shadows and other composite values:
+
+```css
+:root {
+  --color-primary: var(--blue-600);
+  --button-background: var(--color-primary);
+}
+
+[data-theme="dark"] {
+  --color-primary: var(--blue-300);
+  --button-background: var(--color-primary);
+}
+```
+
+`--button-background` is declared again in the dark block, so it works out to the lighter blue on any element with `data-theme="dark"`.
+
+### Choosing how much
+
+<SiteAside type="tip">
+  If your defaults are on `:root` or `html`, in the same file as your other blocks, you can skip this.
+</SiteAside>
+
+Say your defaults are on `.app`, and you have both brands and themes. Unlike with `:root` or `html`, sugarcube can't be sure `.app` is on every page, so it writes every variable in every block. Ocean's block then includes the light surface, and turns a dark page light. sugarcube warns you when that could happen:
+
+```txt
+`.brand-ocean` and 1 more write every variable
+use `redeclare: "dependents"` if `.app` is always on the page, or `"all"` if it isn't
+```
+
+If your defaults are always on the page, Ocean's block doesn't need to repeat them. Set `redeclare: "dependents"`, and each block writes only what it changes, plus any variable that refers to something it changed. Without that, a button inside Ocean would keep the default color.
+
+```ts title="sugarcube.config.ts"
+variables: {
+  redeclare: "dependents",
+  permutations: [
+    { input: {}, selector: ".app" },
+    { input: { brand: "ocean" }, selector: ".brand-ocean" },
+    { input: { theme: "dark" }, selector: ".dark" },
+  ]
+}
+```
+
+Say Ocean changes `--color-primary`, and `--button-background` refers to it. This is what each setting writes:
+
+<Table>
+| `redeclare` | What Ocean's block writes | Use it when |
+| --- | --- | --- |
+| `"dependents"` | `--color-primary` and `--button-background` | Your defaults are always on the page |
+| `"none"` | `--color-primary` | Your defaults are always on the page, and your themes are only ever set on `<html>` |
+| `"all"` | Every variable | The block has to work without your defaults |
+</Table>
+
+You can also set it on one permutation, which wins over the project's. Here, Forest's file works by itself:
+
+```ts
+{ input: { brand: "forest" }, selector: ":root", path: "dist/forest.css", redeclare: "all" }
+```
+
+<SiteAside type="caution">
+  With `"none"` or `"dependents"`, your defaults have to be on the page, or variables will be missing. Every modifier in your resolver needs a `default` too, so sugarcube knows what to compare with.
+</SiteAside>

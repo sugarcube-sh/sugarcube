@@ -1,5 +1,5 @@
 import type { Token } from "@sugarcube-sh/dtcg";
-import type { CSSDeclarations } from "@sugarcube-sh/dtcg/css";
+import type { CSSDeclaration } from "@sugarcube-sh/dtcg/css";
 import type { Declarations } from "../css/declare.js";
 import { writesToken } from "../css/groups.js";
 
@@ -27,19 +27,19 @@ export type UtilityToken =
  * getUtilityTokens(declare(tokens, config)).map(({ token }) => token.path)
  * // => ["color.blue.500", "color.blue.300", "color.primary", "button.background", "space.sm", "space.md"]
  */
-export function getUtilityTokens({ entries }: Declarations): UtilityToken[] {
-    const declarations = [...new Set(entries.map(({ declared }) => declared))];
+export function getUtilityTokens({ writer, entries }: Declarations): UtilityToken[] {
+    const permutations = [...new Set(entries.map(({ permutation }) => permutation))];
     const byPath = new Map<string, UtilityToken>();
-    for (const declared of declarations) {
-        for (const each of getDeclaredUtilityTokens(declared)) {
+    for (const permutation of permutations) {
+        for (const each of getDeclaredUtilityTokens(writer.getDeclarations(permutation))) {
             const { token } = each;
             if (byPath.has(token.path)) continue;
             const isWritten = entries.some((entry) => writesToken(entry, token.path));
             byPath.set(token.path, isWritten ? each : { token, reason: "not-in-a-group" });
         }
     }
-    for (const { undeclared } of declarations) {
-        for (const { token, reason } of undeclared) {
+    for (const permutation of permutations) {
+        for (const { token, reason } of writer.getUndeclared(permutation)) {
             if (byPath.has(token.path)) continue;
             byPath.set(token.path, {
                 token,
@@ -50,7 +50,7 @@ export function getUtilityTokens({ entries }: Declarations): UtilityToken[] {
     return [...byPath.values()];
 }
 
-function getDeclaredUtilityTokens({ declarations }: CSSDeclarations): UtilityToken[] {
+function getDeclaredUtilityTokens(declarations: readonly CSSDeclaration[]): UtilityToken[] {
     const listed: UtilityToken[] = [];
     const parts = new Map<Token, UtilityVariable[]>();
     for (const { token, name, cssProperty: property } of declarations) {

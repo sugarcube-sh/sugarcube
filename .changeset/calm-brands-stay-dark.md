@@ -1,5 +1,4 @@
 ---
-"@sugarcube-sh/dtcg": patch
 "@sugarcube-sh/core": patch
 "@sugarcube-sh/cli": patch
 "@sugarcube-sh/vite": patch
