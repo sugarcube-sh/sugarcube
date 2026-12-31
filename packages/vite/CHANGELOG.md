@@ -1,5 +1,30 @@
 # @sugarcube-sh/vite
 
+## 0.2.1
+
+### Patch Changes
+
+- 2796392: Each block now writes its variables in the same order as `:root`. If you commit your CSS, you might see some lines move the next time you build. The values don't change.
+- 125e29b: Writing the CSS again after a token changes is now two to three times as fast.
+- aa29568: A default block on `html` now works the same as one on `:root`, so other blocks no longer repeat its values and override each other.
+- 30fdbae: A permutation's input can now use `"*"` for every context of a modifier, and its `selector`, `atRule` and `path` can use names such as `{brand}`.
+- df74cc8: Writing CSS is now about twice as fast for projects with a lot of permutations.
+- 28a0a0b: A permutation can now have a `group`, such as `"color"`, to write only that group's tokens.
+- 880cb35: A new `redeclare` setting chooses how much each block writes: `"none"`, `"dependents"` or `"all"`. It replaces `redeclareDependents`, which still works, but with a warning.
+- Updated dependencies [2796392]
+- Updated dependencies [125e29b]
+- Updated dependencies [aa29568]
+- Updated dependencies [2796392]
+- Updated dependencies [2796392]
+- Updated dependencies [4877bc5]
+- Updated dependencies [30fdbae]
+- Updated dependencies [df74cc8]
+- Updated dependencies [28a0a0b]
+- Updated dependencies [2796392]
+- Updated dependencies [880cb35]
+  - @sugarcube-sh/core@0.3.1
+  - @sugarcube-sh/dtcg@0.2.0
+
 ## 0.2.0
 
 ### Minor Changes
