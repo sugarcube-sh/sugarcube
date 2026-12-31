@@ -2,7 +2,7 @@
 "@sugarcube-sh/dtcg": minor
 ---
 
-**Breaking:** `toCSS` now takes rules with your own selectors and declarations, and `getCSSBlocks` is gone. A writer's new `getDeclarationsDifferentFrom` returns only what a permutation needs on top of others.
+**Breaking:** `toCSS` now takes rules with your own selectors and declarations, and `getCSSBlocks` has been removed. `getDeclarationsDifferentFrom` returns only what a permutation needs "on top of" another permutation.
 
 ```ts
 // Before
